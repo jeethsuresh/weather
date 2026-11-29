@@ -5,6 +5,7 @@
   "description": "Hourly conditions, a daily outlook and native home-screen widgets. Choose a city or your current location, and keep the last saved forecast close when you are offline.",
   "platforms": [
     "Android",
+    "iOS (TestFlight)",
     "Desktop packages in Bazaar"
   ],
   "features": [
@@ -39,7 +40,8 @@
   "accent": "#a9d4ff",
   "icon": "daybreak.svg",
   "evidence": [
-    "README.md"
+    "README.md",
+    "scripts/ios-release.py"
   ],
   "slug": "weather",
   "repository": "https://github.com/jeethsuresh/weather",
