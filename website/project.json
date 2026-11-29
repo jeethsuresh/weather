@@ -1,0 +1,71 @@
+{
+  "name": "Daybreak",
+  "category": "Weather",
+  "headline": "Your day, in the forecast.",
+  "description": "Hourly conditions, a daily outlook and native home-screen widgets. Choose a city or your current location, and keep the last saved forecast close when you are offline.",
+  "platforms": [
+    "Android",
+    "Desktop packages in Bazaar"
+  ],
+  "features": [
+    [
+      "The next 24 hours",
+      "Explore hourly temperatures and precipitation, wind, humidity and feels-like conditions alongside a compact daily outlook."
+    ],
+    [
+      "Weather at a glance",
+      "Three native Android widgets show saved conditions, temperature trends and supported official alerts."
+    ],
+    [
+      "Sources that fit the place",
+      "Automatic mode uses Environment Canada or the US National Weather Service where available, with Open-Meteo as the worldwide fallback."
+    ],
+    [
+      "Made for short screens",
+      "The compact layout adapts to small and folding-phone windows. City, unit and source preferences stay on the device."
+    ]
+  ],
+  "connections": [
+    [
+      "ECCC / NWS / Open-Meteo over HTTPS",
+      "The app requests forecasts directly from the selected weather provider."
+    ],
+    [
+      "Android widgets & WorkManager",
+      "Native widgets read saved weather; Android schedules refresh work."
+    ]
+  ],
+  "note": "Forecasts are cached for offline reading. Official alerts depend on the selected national feed; Daybreak does not send weather-alert notifications.",
+  "accent": "#a9d4ff",
+  "icon": "daybreak.svg",
+  "evidence": [
+    "README.md"
+  ],
+  "slug": "weather",
+  "repository": "https://github.com/jeethsuresh/weather",
+  "canonical": "https://jeethsuresh.github.io/weather/",
+  "reviewed_on": "2026-11-29",
+  "source_revision": "64e88afbe982ecd1669a720cd350178b15bd4654",
+  "store_listing": true,
+  "store_url": "https://apps.gravitas.cool/apps/daybreak",
+  "store_label": "View in Bazaar",
+  "icon_file": "product.svg",
+  "related": [
+    {
+      "repo": "appstore",
+      "name": "Bazaar"
+    },
+    {
+      "repo": "river",
+      "name": "River"
+    },
+    {
+      "repo": "office",
+      "name": "Office"
+    },
+    {
+      "repo": "spacetime",
+      "name": "Spacetime"
+    }
+  ]
+}
