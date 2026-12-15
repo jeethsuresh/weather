@@ -83,6 +83,7 @@ jobs:
       - name: Build the iOS app and WidgetKit extension for Simulator
         if: github.event_name == 'pull_request'
         run: |
+          xcodebuild -downloadPlatform iOS -buildVersion 26.0
           flutter --no-version-check build ios --simulator --debug --no-pub
           test -d build/ios/iphonesimulator/Runner.app/PlugIns/DaybreakWidgets.appex
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
