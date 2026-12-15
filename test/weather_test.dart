@@ -115,7 +115,7 @@ void main() {
       final f = parseCanada(j, now);
       expect(f.temperature, f.hours.first.temperature);
       expect(f.observedAt, f.hours.first.time);
-      expect(f.notice, contains('hourly forecast'));
+      expect(f.currentIsForecast, isTrue);
     },
   );
 
@@ -234,7 +234,7 @@ void main() {
       final api = WeatherApi(http, store, clock: () => now);
       final f = await api.fetch(const Settings());
       expect(f.source, WeatherSource.openMeteo);
-      expect(f.notice, contains('national service is unavailable'));
+      expect(f.notice, contains('Environment Canada is unavailable'));
       expect(http.calls.last.host, 'api.open-meteo.com');
       expect(
         http.calls.every((u) => !u.queryParameters.containsKey('apikey')),

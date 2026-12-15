@@ -1,6 +1,6 @@
 # Daybreak
 
-A local Android weather app built for the Motorola Razr 2025. Flutter UI, native Kotlin home-screen widget, and Android WorkManager. No account, API keys, app backend, ads, or analytics.
+Daybreak is a local weather app for Android, iOS and macOS. It uses Flutter for forecasts, native Kotlin widgets on Android and WidgetKit on iOS. No account, API keys, app backend, ads, or analytics.
 
 ## Install
 
@@ -8,13 +8,15 @@ Download **daybreak-android-arm64.apk** from the [latest GitHub release](https:/
 
 GitHub releases are signed with a dedicated Daybreak release key. Every update keeps the same package ID and signing certificate. If you already installed the earlier locally provided APK signed with the development key, uninstall that version once before installing the GitHub release. Subsequent GitHub releases update in place.
 
+On macOS, get the signed, notarized universal app from [Private Store](https://apps.gravitas.cool/apps/daybreak). Daybreak includes an iOS app and a WidgetKit extension. The repository’s **Signed iOS build** workflow packages both targets for TestFlight distribution. On iOS, add Daybreak from the Home Screen widget gallery in small, medium or large.
+
 ## Razr cover screen
 
 Short app windows (600 logical pixels tall or less) automatically use a compact, vertically scrolling card layout. Opening the phone returns to the full forecast. There is no portrait lock. The compact layout honors Android's reported camera-cutout and navigation safe insets.
 
-Both the main and cover layouts show a compact, horizontally scrolling strip of connected hourly cells, including the time, conditions icon, temperature and precipitation chance. The main temperature graph always spans the next 24 hours, including across midnight and daylight-saving changes. The time axis stays fixed even when hourly coverage is incomplete. The current card always uses the highest and lowest available temperatures on its 24-hour graph for its high and low. Tap the current-conditions card to flip it to the same 24-hour precipitation-chance graph, wind, humidity and feels-like temperature. Plots use saved hourly data with gaps preserved. The daily forecast is one connected list of thin rows, showing the weekday, calendar date, weather icon and summary, high and low; it has no daily graph cards or flip controls. Missing readings display “—”, and cached data from older versions remains readable. The current card's face survives scrolling and folding, and reduced-motion settings disable its flip animation.
+Both the main and cover layouts show a compact, horizontally scrolling strip of connected hourly cells, including the time, conditions icon, temperature and precipitation chance. The main temperature graph always spans the next 24 hours, including across midnight and daylight-saving changes. The time axis stays fixed even when hourly coverage is incomplete. The current card always uses the highest and lowest available temperatures on its 24-hour graph for its high and low. Use **Temperature** or **Rain & wind** to flip between the two 24-hour charts. The temperature face includes the next-hour rain chance when available. Select a cell in the hourly strip to read that hour on either face and use **Now** to return to the current reading. Tab and Enter work in the strip. Plots use saved hourly data with gaps preserved. The daily forecast lists each calendar date with its conditions, high and low. Expiry follows midnight in the selected city, including across daylight-saving changes. Missing readings display “—”, and cached data from older versions remains readable. The current card's face survives scrolling and folding, and reduced-motion settings disable its flip animation.
 
-The compact interface is validated at square/short window sizes, simulated camera insets, larger text, and an open/close resize transition. Motorola's exact camera cutouts and external-panel behavior still need a check on the physical Razr. This changes the app UI; the Android home-screen widget remains a separate surface.
+The compact interface is validated at square/short window sizes, simulated camera insets, larger text, and an open/close resize transition. Motorola's exact camera cutouts and external-panel behavior still need a check on the physical Razr. On macOS, resize the forecast window or use the menu to open Cities, refresh or open Settings with Command–L, Command–R or Command–comma.
 
 ## Weather sources
 
@@ -22,11 +24,11 @@ The compact interface is validated at square/short window sizes, simulated camer
 - **US:** [NOAA National Weather Service](https://www.weather.gov/documentation/services-web-api), using `/points`, SI hourly and daily forecasts, and point-filtered active alerts. The app sends the required identifying User-Agent. The main temperature is the current hourly **forecast**, labelled accordingly.
 - **Worldwide / fallback:** [Weather data by Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its key-free endpoint is for non-commercial use. City search uses Open-Meteo’s geocoding service and [GeoNames](https://www.geonames.org/) data, also CC BY 4.0.
 
-Automatic mode prefers the national service for Canadian and US cities, then Open-Meteo. Manual selection uses the chosen service and reports failure without silently changing sources. No missing measurement is presented as zero. ECCC’s wind chill is ignored outside its applicable temperature range. Official alerts depend on the national feed and are unavailable with Open-Meteo; the app does not send alert notifications.
+Automatic mode prefers the national service for Canadian and US cities, then Open-Meteo. Manual choices are saved per city. The header shows the provider in use, and Daybreak explains when Automatic switches providers. Recent cities and their saved forecasts can be reopened offline. No missing measurement is presented as zero. ECCC’s wind chill is ignored outside its applicable temperature range. The official alert summary sits below the city and provider. It shows the active count and each alert’s severity and hazard, with a link to official details. A successful empty feed and unavailable coverage have distinct statuses. Automatic fallback to Open-Meteo also shows unavailable coverage. Daybreak does not send alert notifications.
 
 ## Sky and warning edges
 
-The app and all three widgets follow current conditions: sky blue in sunshine,
+The app and native widgets follow current conditions: sky blue in sunshine,
 blue-gray under clouds or fog, and gray in rain or thunderstorms. Clear nights
 replace the current sun icon with an approximate moon phase; the phase name also
 appears in the app. The full and compact forecasts show local sunrise and sunset,
@@ -43,17 +45,17 @@ usable and supplements the existing official alert text and colours. It clears
 when alerts expire on redraw, including native redraws while offline. Forecast
 conditions alone never generate warning edges; Open-Meteo supplies no official
 alerts. The app rechecks the sky and alert expiry each foreground minute; widgets
-update during Android's ordinary widget/forecast refreshes.
+update during Android’s ordinary widget redraws and iOS WidgetKit timeline updates.
 
 ## Local data and refresh
 
-Settings and successful forecasts are persisted only in Android’s app storage. Forecasts are keyed by coordinates and source. The background isolate uses uncached preferences; switching cities clears old-city widget content immediately. Cache writes do not replace settings. Failed fetches preserve the last successful timestamp and forecast. Android cloud backup and device transfer are disabled for app data.
+Settings and successful forecasts are stored locally. The forecast card shows the selected city’s local reading and fetch timestamps. An old observation can be identified even when the latest fetch succeeded recently. Forecasts are keyed by coordinates and source. The background isolate uses uncached preferences; switching cities clears old-city widget content immediately. Cache writes do not replace settings. Failed fetches preserve the last successful timestamp and forecast. Android cloud backup and device transfer are disabled for app data.
 
-The phone contacts the weather services directly over HTTPS. Those services receive its IP address and requested coordinates; city search receives the search text. Open-Meteo also receives coordinates for the timezone lookup, and Android’s geocoder resolves the area name. Toronto is the initial city. **Use current location** in the city picker or settings requests Android foreground location permission and a fresh position fix. Approximate location is accepted if that is what the user shares; its reported accuracy is shown in the picker. The app stores the coordinates locally, resolves the area name through Android’s geocoder, and resolves the timezone through Open-Meteo. It rechecks location when the app resumes if current-location mode is selected. Hourly background weather uses the last saved coordinates and never requests background location. Denying permission, disabling location services or timing out keeps the saved area unchanged; manual city selection always remains available.
+The device contacts the weather services directly over HTTPS. Those services receive its IP address and requested coordinates; city search receives the search text. Open-Meteo also receives coordinates for the timezone lookup, and the platform geocoder can resolve the area name. Toronto is the initial city. **Use current location** in the city picker or settings requests foreground location permission and a fresh position fix. Approximate location is accepted if that is what the user shares; its reported accuracy is shown in the picker. The app stores the coordinates locally, resolves the area name through the platform geocoder where available, and resolves the timezone through Open-Meteo. It rechecks location when the app resumes if current-location mode is selected. Hourly background weather uses the last saved coordinates and never requests background location. Denying permission, disabling location services or timing out keeps the saved area unchanged; manual city selection always remains available.
 
 WorkManager requests a network-connected check every hour and survives ordinary process death and reboot. Android Doze, battery restrictions, force-stop, and connectivity can delay execution. This is an hourly request, not an exact alarm. Opening the app catches up; pull to refresh forces a request. Turning off hourly checks cancels periodic work. Unit and source choices also apply to the widget.
 
-Three fixed-size native widgets are available: **1×1** (temperature and icon), **2×1** (temperature, icon and conditions), and **2×2** (the 12-hour graph’s high above the current temperature and low below it, filling the left column vertically, weather icon with a small 12-hour temperature graph beneath it, conditions, wind speed and precipitation chance for the nearest forecast hour). There is no 4×2 option. Launcher cell dimensions vary by device. All sizes read one atomic saved payload and open Daybreak when tapped. The graph uses cached hourly temperatures and labels its start/end hours; gaps stay gaps and expired hours drop out. The 2×2 widget always uses the highest and lowest available temperatures on its 12-hour graph, recalculated from unexpired hours on native redraws. Its high and low can differ from the app’s 24-hour values; this is expected. Highs and lows without hourly data and unavailable hourly trends remain labelled as unavailable. Active weather alerts appear in a colour-coded pill beside the location name on the 2×2 widget, showing the highest-priority alert’s title (such as “Wind advisory”); multiple alerts show a count, and expired alerts drop out on native redraws. Environment Canada’s supplied alert colour is preserved, with warning/watch/advisory colours used when an official colour is absent. The 2×2 names the precipitation hour and shows update age; small widgets turn the temperature amber when weather is stale. Missing readings display “—”; expired precipitation hours are never shown as current. Hourly native redraws advance the cached precipitation hour; WorkManager fetches fresh weather. Existing installations keep their original widget, now using the 2×2 content; remove and re-add it to reclaim the old launcher space. Neither the widget nor the app is an emergency warning system.
+Three fixed-size native widgets are available: **1×1** (temperature and icon), **2×1** (temperature, icon and conditions), and **2×2** (current conditions, 12-hour temperature graph and range, wind, precipitation and active alert summary). There is no 4×2 option. Launcher cell dimensions vary by device. All sizes read one atomic saved payload and open Daybreak when tapped. The graph labels its next 12 hours and uses cached hourly temperatures; gaps stay gaps and expired hours drop out. The 2×2 widget always uses the highest and lowest available temperatures on its 12-hour graph, recalculated from unexpired hours on native redraws. Its high and low can differ from the app’s 24-hour values; this is expected. Highs and lows without hourly data and unavailable hourly trends remain labelled as unavailable. Active weather alerts appear in a colour-coded pill beside the location name on the 2×2 widget, showing the highest-priority alert’s title (such as “Wind advisory”); multiple alerts show a count, and expired alerts drop out on native redraws. Environment Canada’s supplied alert colour is preserved, with warning/watch/advisory colours used when an official colour is absent. The 2×2 names the precipitation hour and shows fetch age. Android and iOS widgets use a text label for stale data and announce freshness and official alert availability. Missing readings display “—”; expired precipitation hours are never shown as current. Hourly native redraws advance the cached precipitation hour; WorkManager fetches fresh weather. Existing installations keep their original widget, now using the 2×2 content; remove and re-add it to reclaim the old launcher space. Neither the widget nor the app is an emergency warning system.
 
 ## Develop
 
@@ -66,7 +68,7 @@ flutter --no-version-check test --reporter expanded
 flutter --no-version-check test test/live_weather_test.dart --dart-define=LIVE_WEATHER=true --reporter expanded
 flutter --no-version-check run
 flutter --no-version-check build apk --debug --target-platform android-arm64
-(cd android && ./gradlew :app:testDebugUnitTest)
+(cd android && ./gradlew --init-script ../tool/ci/robolectric-mirror.init.gradle :app:testDebugUnitTest :app:lintDebug)
 flutter --no-version-check build apk --release --target-platform android-arm64
 ```
 
@@ -76,13 +78,18 @@ Tests cover real provider fixtures, source routing and fallback, missing data, u
 
 Source map: `lib/weather_api.dart` (requests/decoders), `lib/repository.dart` and `lib/storage.dart` (local persistence), `lib/background.dart` (periodic work/widget publishing), `lib/controller.dart` (foreground state), `lib/location.dart` (foreground position and permission flow), `lib/ui/weather_screen.dart` (full forecast and sheets), `lib/ui/compact_weather.dart` (cover-screen cards), and `android/app/src/main/kotlin/dev/jeeth/local_weather/WeatherWidgetProvider.kt` (widget).
 
-Only Android is configured in this project. No iOS widget or app target is included.
+The iOS project includes `Runner` and `DaybreakWidgets`, which share a local snapshot through the Daybreak app group. Build iOS and macOS on macOS with Xcode and CocoaPods.
+
+```sh
+flutter --no-version-check build ios --simulator --debug --no-pub
+flutter --no-version-check build macos --release --no-pub
+```
 
 ## GitHub releases and future updates
 
-Repository: [jeethsuresh/weather](https://github.com/jeethsuresh/weather). Each release contains `daybreak-android-arm64.apk` and `SHA256SUMS`. Download the APK from the release assets on your phone. A GitHub login is required if the repository is private. The source stays on GitHub; the app still has no backend.
+Repository: [jeethsuresh/weather](https://github.com/jeethsuresh/weather). Android releases contain `daybreak-android-arm64.apk`, `SHA256SUMS`, the signed build’s manifest and `changelog.json`. Download the APK from the public release assets. The source stays on GitHub; the app still has no backend.
 
-Increase both the version name and build number in `pubspec.yaml`, then push or merge to `main`. GitHub's **Signed Android release** workflow automatically tests, signs with the permanent Daybreak key, verifies the APK and publishes the new version. The signing credentials are stored in the main-only `android-release` GitHub environment. Any machine with repository access can submit the version bump.
+Increase both the version name and build number in `pubspec.yaml`, then push or merge to `main`. GitHub's **Signed Android release** workflow automatically tests, signs with the permanent Daybreak key, verifies the APK and publishes the new version. The signing credentials are stored in the main-only `android-release` GitHub environment. macOS publishing uses the version and notes in `desktop-release.config.json` and runs when that file changes on `main`.
 
 See [signed Android releases](ANDROID_RELEASES.md) for verification-only builds, secret maintenance and the release manifest. The protected original key remains the backup. Debug builds do not require it.
 

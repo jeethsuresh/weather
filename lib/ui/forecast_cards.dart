@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:flutter/services.dart';
 import 'forecast_selection.dart';
+import 'forecast_status.dart';
 import 'interaction_juice.dart';
 import '../models.dart';
 import '../sky.dart';
@@ -33,11 +33,6 @@ class CurrentWeatherCard extends StatefulWidget {
   State<CurrentWeatherCard> createState() => _CurrentWeatherCardState();
 }
 
-class _StepHour extends Intent {
-  const _StepHour(this.delta);
-  final int delta;
-}
-
 class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
   final ownSelection = ForecastSelectionController();
   @override
@@ -60,94 +55,77 @@ class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
       builder: (context, _) {
         final selected = controller.selected(identity, hours);
         final time = selected?.time ?? now;
-        void choose(HourForecast hour) => controller.choose(identity, hour);
-        void step(int delta) {
-          if (hours.isEmpty) return;
-          final index =
-              selected == null ? (delta > 0 ? -1 : 0) : hours.indexOf(selected);
-          choose(hours[(index + delta).clamp(0, hours.length - 1)]);
-        }
-
-        return FocusableActionDetector(
-          shortcuts: const {
-            SingleActivator(LogicalKeyboardKey.arrowLeft): _StepHour(-1),
-            SingleActivator(LogicalKeyboardKey.arrowRight): _StepHour(1),
-          },
-          actions: {
-            _StepHour: CallbackAction<_StepHour>(
-              onInvoke: (intent) {
-                step(intent.delta);
-                return null;
-              },
-            ),
-          },
-          child: FlipWeatherCard(
-            id: 'current',
-            storageId: '${settings.place.id}-${forecast.source.name}-current',
-            title:
-                selected == null
-                    ? '${forecast.source == WeatherSource.nws ? 'CURRENT FORECAST' : 'RIGHT NOW'} · °${settings.fahrenheit ? 'F' : 'C'}'
-                    : 'FORECAST · ${DateFormat('EEE h:mm a').format(settings.place.local(time))} ${settings.place.local(time).timeZoneName}',
-            headerAction:
-                selected == null
-                    ? null
-                    : TextButton(
-                      onPressed: controller.showNow,
-                      style: TextButton.styleFrom(
-                        foregroundColor: ink,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(44, 36),
-                      ),
-                      child: const Text('Now'),
+        final rain = forecast.nextHourRain(now);
+        final readingTimes = ForecastReadingTimes(
+          forecast: forecast,
+          place: settings.place,
+          now: now,
+          selected: selected,
+        );
+        return FlipWeatherCard(
+          id: 'current',
+          storageId: '${settings.place.id}-${forecast.source.name}-current',
+          title:
+              selected == null
+                  ? '${forecast.currentIsForecast ? 'CURRENT FORECAST' : 'RIGHT NOW'} · °${settings.fahrenheit ? 'F' : 'C'}'
+                  : 'HOURLY FORECAST · °${settings.fahrenheit ? 'F' : 'C'}',
+          headerAction:
+              selected == null
+                  ? null
+                  : TextButton(
+                    onPressed: controller.showNow,
+                    style: TextButton.styleFrom(
+                      foregroundColor: ink,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(44, 36),
                     ),
-            light: true,
-            background:
-                SkyPalette.at(
-                  settings,
-                  forecast,
-                  time,
-                  summary: selected?.summary,
-                ).card,
-            height: widget.height,
-            front: _CurrentFront(
-              forecast: forecast,
-              settings: settings,
-              hours: hours,
-              range: range,
-              compact: widget.compact,
-              now: time,
-              selected: selected,
-              signal: controller.signal,
-              onSelected: choose,
-            ),
-            back: _PrecipitationBack(
-              hours: hours,
-              range: range,
-              settings: settings,
-              selectedTime: selected?.time,
-              onSelected: choose,
-              probabilityValue:
-                  selected == null ? hours.firstOrNull?.rain : selected.rain,
-              metrics: [
-                CardMetric(
-                  'Wind',
-                  settings.wind(
-                    selected == null ? forecast.wind : selected.wind,
+                    child: const Text('Now'),
                   ),
+          light: true,
+          background:
+              SkyPalette.at(
+                settings,
+                forecast,
+                time,
+                summary: selected?.summary,
+              ).card,
+          height: widget.height,
+          front: _CurrentFront(
+            forecast: forecast,
+            settings: settings,
+            hours: hours,
+            range: range,
+            compact: widget.compact,
+            now: time,
+            selected: selected,
+            signal: controller.signal,
+            readingTimes: readingTimes,
+            rain: selected == null ? rain : selected.rain,
+          ),
+          back: _PrecipitationBack(
+            hours: hours,
+            range: range,
+            settings: settings,
+            selectedTime: selected?.time,
+            readingTimes: readingTimes,
+            probabilityValue: selected == null ? rain : selected.rain,
+            metrics: [
+              CardMetric(
+                'Wind',
+                settings.wind(selected == null ? forecast.wind : selected.wind),
+              ),
+              CardMetric(
+                'Humidity',
+                probability(
+                  selected == null ? forecast.humidity : selected.humidity,
                 ),
+              ),
+              if (selected == null)
                 CardMetric(
-                  'Humidity',
-                  probability(
-                    selected == null ? forecast.humidity : selected.humidity,
-                  ),
+                  'Feels like',
+                  settings.temperature(forecast.feelsLike),
                 ),
-                if (selected == null)
-                  CardMetric(
-                    'Feels like',
-                    settings.temperature(forecast.feelsLike),
-                  ),
-              ],
-            ),
+            ],
           ),
         );
       },
@@ -182,46 +160,48 @@ class HourlyForecastStrip extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       height: 108 * scale,
-      child: ListView.separated(
-        key: const PageStorageKey('hourly-pips'),
-        scrollDirection: Axis.horizontal,
-        itemCount: hours.length,
-        separatorBuilder:
-            (_, _) => VerticalDivider(
-              width: 1,
-              thickness: 1,
-              indent: 8,
-              endIndent: 8,
-              color: divider,
-            ),
-        itemBuilder:
-            (_, i) => Semantics(
-              selected: selectedTime == hours[i].time,
-              button: onSelected != null,
-              child: ElasticInteraction(
-                enabled: onSelected != null,
-                builder:
-                    (context, pose) => InkWell(
-                      onTap:
-                          onSelected == null
-                              ? null
-                              : () => onSelected!(hours[i]),
-                      child: _HourPip(
-                        key: ValueKey(
-                          'hour-pip-${hours[i].time.toIso8601String()}',
-                        ),
-                        hour: hours[i],
-                        settings: settings,
-                        first:
-                            selectedTime == null
-                                ? i == 0
-                                : selectedTime == hours[i].time,
-                        dark: compact,
-                        width: 60 * scale.clamp(1, 1.8),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SingleChildScrollView(
+          key: const PageStorageKey('hourly-pips'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < hours.length; i++) ...[
+                if (i != 0)
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    indent: 8,
+                    endIndent: 8,
+                    color: divider,
+                  ),
+                Semantics(
+                  selected: selectedTime == hours[i].time,
+                  button: onSelected != null,
+                  child: InkWell(
+                    focusColor:
+                        compact
+                            ? const Color(0xff517796)
+                            : const Color(0xffc7e0f3),
+                    onTap:
+                        onSelected == null ? null : () => onSelected!(hours[i]),
+                    child: _HourPip(
+                      key: ValueKey(
+                        'hour-pip-${hours[i].time.toIso8601String()}',
                       ),
+                      hour: hours[i],
+                      settings: settings,
+                      first: selectedTime == hours[i].time,
+                      dark: compact,
+                      width: 68 * scale.clamp(1, 1.8),
                     ),
-              ),
-            ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -233,12 +213,19 @@ class DailyForecastList extends StatelessWidget {
     required this.forecast,
     required this.settings,
     this.compact = false,
+    this.now,
   });
   final Forecast forecast;
   final Settings settings;
   final bool compact;
+  final DateTime? now;
   @override
   Widget build(BuildContext context) {
+    final days = upcomingForecastDays(
+      forecast,
+      settings.place,
+      now ?? DateTime.now(),
+    );
     final fg = compact ? _paper : ink;
     final secondary = compact ? _paper.withValues(alpha: .65) : muted;
     final divider = compact ? const Color(0xff3d5972) : const Color(0xffd5e3ee);
@@ -269,7 +256,17 @@ class DailyForecastList extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < forecast.days.length; i++) ...[
+          if (days.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                forecast.days.isEmpty
+                    ? 'Daily forecast unavailable.'
+                    : 'Your saved daily forecast has ended. Refresh when you’re online.',
+                style: TextStyle(color: fg),
+              ),
+            ),
+          for (var i = 0; i < days.length; i++) ...[
             if (i > 0)
               Divider(
                 height: 1,
@@ -280,7 +277,7 @@ class DailyForecastList extends StatelessWidget {
               ),
             Builder(
               builder: (context) {
-                final day = forecast.days[i];
+                final day = days[i];
                 final date = forecastDayDate(day, forecast, settings.place);
                 return Semantics(
                   key: ValueKey('forecast-day-$i'),
@@ -372,11 +369,13 @@ class _CurrentFront extends StatelessWidget {
     required this.now,
     this.selected,
     required this.signal,
-    required this.onSelected,
+    required this.readingTimes,
+    this.rain,
   });
   final HourForecast? selected;
   final int signal;
-  final ValueChanged<HourForecast> onSelected;
+  final Widget readingTimes;
+  final double? rain;
   final Forecast forecast;
   final Settings settings;
   final List<HourForecast> hours;
@@ -461,19 +460,20 @@ class _CurrentFront extends StatelessWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-        if (!compact || selected != null)
+        if (rain != null || selected != null)
           Text(
-            selected != null
-                ? '${probability(selected!.rain)} rain chance'
-                : '${forecast.source == WeatherSource.nws ? 'Forecast for' : 'Observed at'} ${DateFormat('h:mm a').format(settings.place.local(forecast.observedAt))}',
-            style: const TextStyle(color: muted, fontSize: 11),
+            selected == null
+                ? 'Next hour · ${probability(rain)} rain chance'
+                : '${probability(rain)} rain chance',
+            style: const TextStyle(color: ink, fontSize: 12),
           ),
-        const SizedBox(height: 3),
+        readingTimes,
+        const SizedBox(height: 4),
+        const Text('Next 24 hours', style: TextStyle(color: ink, fontSize: 11)),
         SizedBox(
           height: (compact ? 44 : 76) * scale,
           child: TemperatureRangeChart(
             selectedTime: selected?.time,
-            onSelected: onSelected,
             hours: hours,
             range: range,
             settings: settings,
@@ -497,10 +497,10 @@ class _PrecipitationBack extends StatelessWidget {
     this.range,
     this.probabilityValue,
     this.selectedTime,
-    this.onSelected,
+    required this.readingTimes,
   });
   final DateTime? selectedTime;
-  final ValueChanged<HourForecast>? onSelected;
+  final Widget readingTimes;
   final List<HourForecast> hours;
   final ForecastChartRange? range;
   final Settings settings;
@@ -541,12 +541,13 @@ class _PrecipitationBack extends StatelessWidget {
             ),
           ],
         ),
+        readingTimes,
         const SizedBox(height: 4),
+        const Text('Next 24 hours', style: TextStyle(color: ink, fontSize: 11)),
         Expanded(
           child: WeatherChart(
             key: const ValueKey('precipitation-graph'),
             selectedTime: selectedTime,
-            onSelected: onSelected,
             hours: hours,
             range: range,
             settings: settings,
@@ -624,8 +625,11 @@ class _HourPip extends StatelessWidget {
     final fg = lightText ? _paper : ink;
     final secondary = lightText ? _paper.withValues(alpha: .7) : muted;
     return Semantics(
-      label: '${hour.summary}, precipitation chance ${probability(hour.rain)}',
-      child: Container(
+      excludeSemantics: true,
+      label:
+          '${localReadingTime(settings.place, hour.time)}, ${hour.summary}, '
+          '${settings.temperature(hour.temperature)}, precipitation chance ${probability(hour.rain)}',
+      child: Ink(
         width: width,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         color: first ? ink : Colors.transparent,

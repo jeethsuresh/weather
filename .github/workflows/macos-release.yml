@@ -10,6 +10,7 @@ on:
       - .github/workflows/macos-release.yml
       - desktop-release.config.json
       - macos/**
+      - ios/**
       - lib/**
       - test/**
       - pubspec.*
@@ -79,6 +80,11 @@ jobs:
           kill -0 "$pid"
           mkdir -p desktop-dist
           ditto -c -k --keepParent "$app" "desktop-dist/daybreak-$version-mac-arm64.zip"
+      - name: Build the iOS app and WidgetKit extension for Simulator
+        if: github.event_name == 'pull_request'
+        run: |
+          flutter --no-version-check build ios --simulator --debug --no-pub
+          test -d build/ios/iphonesimulator/Runner.app/PlugIns/DaybreakWidgets.appex
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: daybreak-macos-package

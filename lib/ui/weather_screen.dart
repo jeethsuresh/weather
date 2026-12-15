@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
@@ -20,6 +21,8 @@ import 'weather_style.dart';
 import 'forecast_cards.dart';
 import 'forecast_explorer.dart';
 import 'forecast_feedback.dart';
+import 'forecast_status.dart';
+import 'forecast_chart_data.dart';
 
 class WeatherScreen extends StatefulWidget {
   const WeatherScreen({super.key, required this.controller});
@@ -48,50 +51,203 @@ class _WeatherScreenState extends State<WeatherScreen> {
     super.dispose();
   }
 
-  void _places(BuildContext context) => showModalBottomSheet<void>(
-    routeSettings: RouteSettings(
-      arguments: HistoryDestination(() => _places(context)),
-    ),
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => PlaceSheet(controller: controller),
+  bool get desktop => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS ||
+    TargetPlatform.windows ||
+    TargetPlatform.linux => true,
+    _ => false,
+  };
+
+  void _places(BuildContext context) => _showPanel(
+    context,
+    'Cities',
+    PlaceSheet(controller: controller, desktop: desktop),
   );
-  void _settings(BuildContext context) => showModalBottomSheet<void>(
-    routeSettings: RouteSettings(
-      arguments: HistoryDestination(() => _settings(context)),
-    ),
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => SettingsSheet(controller: controller),
+  void _settings(BuildContext context) => _showPanel(
+    context,
+    'Weather settings',
+    SettingsSheet(controller: controller, desktop: desktop),
   );
+
+  void _showPanel(BuildContext context, String title, Widget panel) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (desktop) {
+      showDialog<void>(
+        context: context,
+        builder:
+            (dialog) => Dialog(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 8, 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: Theme.of(dialog).textTheme.titleLarge,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Close',
+                            onPressed: () => Navigator.pop(dialog),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Flexible(child: panel),
+                  ],
+                ),
+              ),
+            ),
+      );
+    } else {
+      showModalBottomSheet<void>(
+        routeSettings: RouteSettings(
+          arguments: HistoryDestination(
+            () => _showPanel(context, title, panel),
+          ),
+        ),
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (_) => panel,
+      );
+    }
+  }
+
+  Widget _desktopControls(BuildContext context, Widget child) {
+    if (!desktop) return child;
+    void refresh() {
+      if (ModalRoute.of(context)?.isCurrent == true && !controller.loading) {
+        unawaited(controller.refresh(force: true));
+      }
+    }
+
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      return PlatformMenuBar(
+        menus: [
+          PlatformMenu(
+            label: 'Daybreak',
+            menus: [
+              const PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.about,
+              ),
+              PlatformMenuItem(
+                label: 'Settings…',
+                shortcut: const SingleActivator(
+                  LogicalKeyboardKey.comma,
+                  meta: true,
+                ),
+                onSelected: () => _settings(context),
+              ),
+              const PlatformMenuItemGroup(
+                members: [
+                  PlatformProvidedMenuItem(
+                    type: PlatformProvidedMenuItemType.servicesSubmenu,
+                  ),
+                  PlatformProvidedMenuItem(
+                    type: PlatformProvidedMenuItemType.hide,
+                  ),
+                  PlatformProvidedMenuItem(
+                    type: PlatformProvidedMenuItemType.hideOtherApplications,
+                  ),
+                  PlatformProvidedMenuItem(
+                    type: PlatformProvidedMenuItemType.showAllApplications,
+                  ),
+                  PlatformProvidedMenuItem(
+                    type: PlatformProvidedMenuItemType.quit,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          PlatformMenu(
+            label: 'Forecast',
+            menus: [
+              PlatformMenuItem(
+                label: 'Choose city…',
+                shortcut: const SingleActivator(
+                  LogicalKeyboardKey.keyL,
+                  meta: true,
+                ),
+                onSelected: () => _places(context),
+              ),
+              PlatformMenuItem(
+                label: 'Refresh forecast',
+                shortcut: const SingleActivator(
+                  LogicalKeyboardKey.keyR,
+                  meta: true,
+                ),
+                onSelected: refresh,
+              ),
+            ],
+          ),
+          const PlatformMenu(
+            label: 'Window',
+            menus: [
+              PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.minimizeWindow,
+              ),
+              PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.zoomWindow,
+              ),
+              PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.toggleFullScreen,
+              ),
+            ],
+          ),
+        ],
+        child: child,
+      );
+    }
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.f5): refresh,
+        const SingleActivator(LogicalKeyboardKey.keyL, control: true):
+            () => _places(context),
+        const SingleActivator(LogicalKeyboardKey.comma, control: true):
+            () => _settings(context),
+      },
+      child: Focus(autofocus: true, child: child),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
+    listenable: Listenable.merge([controller, hourSelection]),
     builder:
         (context, _) => HistoryBoundary(
           key: ValueKey(controller.initialized),
-          value: controller.settings.place,
+          value: (
+            place: controller.settings.place,
+            hour: hourSelection.snapshot,
+          ),
           sameDestination:
-              (a, b) => a.latitude == b.latitude && a.longitude == b.longitude,
-          restore:
-              (place) => unawaited(
-                controller.update(controller.settings.copyWith(place: place)),
-              ),
+              (a, b) =>
+                  (a.place.isCurrentLocation && b.place.isCurrentLocation) ||
+                  (a.place.id == b.place.id &&
+                      a.place.isCurrentLocation == b.place.isCurrentLocation),
+          restore: (destination) {
+            hourSelection.restore(destination.hour);
+            unawaited(controller.selectPlace(destination.place));
+          },
           child: Builder(
             builder: (context) {
               final s = controller.settings;
               final f = controller.forecast;
-              final now = DateTime.now();
-              final hours = f?.upcoming(now) ?? [];
+              final now = controller.repository.api.now();
+              final hours =
+                  f == null ? <HourForecast>[] : upcomingChartHours(f, now);
               final scale =
                   MediaQuery.textScalerOf(
                     context,
-                  ).scale(1).clamp(1, 2).toDouble();
+                  ).scale(1).clamp(1, 2.5).toDouble();
               if (useCompactWeatherLayout(MediaQuery.sizeOf(context))) {
                 return WarningEdges(
                   hazards: warningEdges(f?.alerts ?? [], now),
@@ -103,310 +259,356 @@ class _WeatherScreenState extends State<WeatherScreen> {
                   ),
                 );
               }
-              return WarningEdges(
-                hazards: warningEdges(f?.alerts ?? [], now),
-                child: Scaffold(
-                  backgroundColor: SkyPalette.at(s, f, now).background,
-                  body: SafeArea(
-                    bottom: false,
-                    child: RefreshIndicator(
-                      onRefresh: () => controller.refresh(force: true),
-                      color: ink,
-                      child: CustomScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(24, 18, 16, 12),
-                            sliver: SliverToBoxAdapter(
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: const BoxDecoration(
-                                      color: ink,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.wb_sunny_outlined,
-                                      color: Color(0xffffd8a5),
-                                      size: 18,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 9),
-                                  const Expanded(
-                                    child: Text(
-                                      'DAYBREAK',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 3,
-                                      ),
-                                    ),
-                                  ),
-                                  if (controller.loading)
-                                    const Padding(
-                                      padding: EdgeInsets.all(14),
-                                      child: SizedBox(
-                                        width: 19,
-                                        height: 19,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      ),
-                                    )
-                                  else
-                                    WeatherActionButton(
-                                      tooltip: 'Refresh forecast',
-                                      onPressed:
-                                          () => controller.refresh(force: true),
-                                      icon: const Icon(Icons.refresh, size: 22),
-                                    ),
-                                  WeatherActionButton(
-                                    tooltip: 'Weather settings',
-                                    onPressed: () => _settings(context),
-                                    icon: const Icon(Icons.tune, size: 22),
-                                  ),
-                                ],
+              return _desktopControls(
+                context,
+                WarningEdges(
+                  hazards: warningEdges(f?.alerts ?? [], now),
+                  child: Scaffold(
+                    backgroundColor: SkyPalette.at(s, f, now).background,
+                    body: SafeArea(
+                      bottom: false,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 860),
+                          child: RefreshIndicator(
+                            onRefresh: () => controller.refresh(force: true),
+                            color: ink,
+                            child: CustomScrollView(
+                              key: PageStorageKey(
+                                'forecast-scroll-${s.place.id}',
                               ),
-                            ),
-                          ),
-                          SliverPadding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            sliver: SliverToBoxAdapter(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(14),
-                                    onTap: () => _places(context),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.location_on_outlined,
-                                            size: 23,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              slivers: [
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    24,
+                                    18,
+                                    16,
+                                    12,
+                                  ),
+                                  sliver: SliverToBoxAdapter(
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 28,
+                                          height: 28,
+                                          decoration: const BoxDecoration(
+                                            color: ink,
+                                            shape: BoxShape.circle,
                                           ),
-                                          const SizedBox(width: 7),
-                                          Flexible(
-                                            child: Text(
-                                              s.place.name,
-                                              style: const TextStyle(
-                                                fontSize: 29,
-                                                fontWeight: FontWeight.w600,
-                                                letterSpacing: -.8,
+                                          child: const Icon(
+                                            Icons.wb_sunny_outlined,
+                                            color: Color(0xffffd8a5),
+                                            size: 18,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 9),
+                                        const Expanded(
+                                          child: Text(
+                                            'DAYBREAK',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 3,
+                                            ),
+                                          ),
+                                        ),
+                                        if (controller.loading)
+                                          const Padding(
+                                            padding: EdgeInsets.all(14),
+                                            child: SizedBox(
+                                              width: 19,
+                                              height: 19,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          const Icon(
-                                            Icons.expand_more,
-                                            size: 23,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${s.place.subtitle}  ·  ${DateFormat('EEE, MMM d').format(s.place.local(now))}',
-                                    style: const TextStyle(
-                                      color: muted,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 22),
-                                  if (f == null)
-                                    _EmptyForecast(
-                                      controller: controller,
-                                      onChoosePlace: () => _places(context),
-                                    )
-                                  else ...[
-                                    ForecastRefreshFeedback(
-                                      key: ValueKey(
-                                        'card-current-${s.place.id}',
-                                      ),
-                                      forecast: f,
-                                      child: CurrentWeatherCard(
-                                        selection: hourSelection,
-                                        forecast: f,
-                                        settings: s,
-                                        now: now,
-                                        height: 280 * scale,
-                                      ),
-                                    ),
-                                    SkyDetails(
-                                      settings: s,
-                                      forecast: f,
-                                      now: now,
-                                    ),
-                                    if (controller.error != null ||
-                                        f.staleAt(now))
-                                      _Notice(
-                                        controller.error ??
-                                            'Saved forecast · updated ${age(f.fetchedAt, now)}. Pull down to refresh.',
-                                        icon: Icons.cloud_off_outlined,
-                                      ),
-                                    if (f.notice != null)
-                                      _Notice(
-                                        f.notice!,
-                                        icon: Icons.info_outline,
-                                      ),
-                                    if (controller.backgroundError != null)
-                                      _Notice(
-                                        controller.backgroundError!,
-                                        icon: Icons.schedule,
-                                      ),
-                                    for (final alert in f.alerts.where(
-                                      (a) =>
-                                          a.expires == null ||
-                                          a.expires!.isAfter(now),
-                                    ))
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: 12,
-                                        ),
-                                        child: _AlertCard(alert: alert),
-                                      ),
-                                    const SizedBox(height: 6),
-                                    _SectionTitle(
-                                      'The hours ahead',
-                                      trailing: '${hours.length} HOURS',
-                                    ),
-                                    const SizedBox(height: 8),
-                                    if (hours.isEmpty)
-                                      const _Card(
-                                        child: Padding(
-                                          padding: EdgeInsets.all(22),
-                                          child: Text(
-                                            'Your saved hourly forecast has ended. Refresh when you’re online.',
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      ForecastExplorer(
-                                        selection: hourSelection,
-                                        key: ValueKey(
-                                          'card-hours-${s.place.id}',
-                                        ),
-                                        forecast: f,
-                                        now: now,
-                                        settings: s,
-                                      ),
-                                    const SizedBox(height: 16),
-                                    const _SectionTitle(
-                                      'A little further out',
-                                      trailing: 'HIGH / LOW',
-                                    ),
-                                    const SizedBox(height: 8),
-                                    if (f.days.isNotEmpty)
-                                      DailyForecastList(
-                                        key: ValueKey(
-                                          'forecast-days-${s.place.id}',
-                                        ),
-                                        forecast: f,
-                                        settings: s,
-                                      ),
-                                    const SizedBox(height: 16),
-                                    const _SectionTitle('Outside, in detail'),
-                                    const SizedBox(height: 14),
-                                    LayoutBuilder(
-                                      builder: (context, constraints) {
-                                        final tiles = [
-                                          _Metric(
-                                            icon: Icons.thermostat_outlined,
-                                            label: 'FEELS LIKE',
-                                            value: s.temperature(f.feelsLike),
-                                            detail:
-                                                f.feelsLike == null
-                                                    ? 'Not reported by source'
-                                                    : 'Apparent temperature',
-                                          ),
-                                          _Metric(
-                                            icon: Icons.air,
-                                            label: 'WIND',
-                                            value: s.wind(f.wind),
-                                            detail: 'Near the surface',
-                                          ),
-                                          _Metric(
-                                            icon: Icons.water_drop_outlined,
-                                            label: 'HUMIDITY',
-                                            value:
-                                                f.humidity == null
-                                                    ? '—'
-                                                    : '${f.humidity!.round()}%',
-                                            detail: 'Relative humidity',
-                                          ),
-                                          _Metric(
-                                            icon: Icons.umbrella_outlined,
-                                            label: 'PRECIPITATION',
-                                            value:
-                                                hours.firstOrNull?.rain == null
-                                                    ? '—'
-                                                    : '${hours.first.rain!.round()}%',
-                                            detail: 'Chance in the next hour',
-                                          ),
-                                        ];
-                                        return Wrap(
-                                          spacing: 12,
-                                          runSpacing: 12,
-                                          children:
-                                              tiles
-                                                  .map(
-                                                    (t) => SizedBox(
-                                                      width:
-                                                          (constraints
-                                                                  .maxWidth -
-                                                              12) /
-                                                          2,
-                                                      child: t,
-                                                    ),
-                                                  )
-                                                  .toList(),
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(height: 24),
-                                    _SourceCard(
-                                      forecast: f,
-                                      settings: s,
-                                      onTap: () => _settings(context),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 24),
-                                  Center(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.phonelink_lock_outlined,
-                                          size: 14,
-                                          color: muted,
-                                        ),
-                                        const SizedBox(width: 7),
-                                        Flexible(
-                                          child: Text(
-                                            s.hourly
-                                                ? 'Stored on your phone · hourly checks'
-                                                : 'Stored on your phone · manual updates',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              color: muted,
+                                          )
+                                        else
+                                          WeatherActionButton(
+                                            tooltip: 'Refresh forecast',
+                                            onPressed:
+                                                () => controller.refresh(
+                                                  force: true,
+                                                ),
+                                            icon: const Icon(
+                                              Icons.refresh,
+                                              size: 22,
                                             ),
-                                            textAlign: TextAlign.center,
+                                          ),
+                                        WeatherActionButton(
+                                          tooltip: 'Weather settings',
+                                          onPressed: () => _settings(context),
+                                          icon: const Icon(
+                                            Icons.tune,
+                                            size: 22,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(height: 36),
-                                ],
-                              ),
+                                ),
+                                SliverPadding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                  ),
+                                  sliver: SliverToBoxAdapter(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          onTap: () => _places(context),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.location_on_outlined,
+                                                  size: 23,
+                                                ),
+                                                const SizedBox(width: 7),
+                                                Flexible(
+                                                  child: Text(
+                                                    s.place.name,
+                                                    style: const TextStyle(
+                                                      fontSize: 29,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      letterSpacing: -.8,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                const Icon(
+                                                  Icons.expand_more,
+                                                  size: 23,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          [
+                                            if (s.place.subtitle.isNotEmpty)
+                                              s.place.subtitle,
+                                            DateFormat(
+                                              'EEE, MMM d',
+                                            ).format(s.place.local(now)),
+                                          ].join(' · '),
+                                          style: const TextStyle(
+                                            color: muted,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                        if (f != null)
+                                          Text(
+                                            f.source.label,
+                                            style: const TextStyle(
+                                              color: ink,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        const SizedBox(height: 6),
+                                        OfficialAlerts(
+                                          forecast: f,
+                                          place: s.place,
+                                          now: now,
+                                          loading: controller.loading,
+                                        ),
+                                        if (f == null)
+                                          _EmptyForecast(
+                                            controller: controller,
+                                            onChoosePlace:
+                                                () => _places(context),
+                                          )
+                                        else ...[
+                                          ForecastRefreshFeedback(
+                                            key: ValueKey(
+                                              'card-current-${s.place.id}',
+                                            ),
+                                            forecast: f,
+                                            child: CurrentWeatherCard(
+                                              selection: hourSelection,
+                                              forecast: f,
+                                              settings: s,
+                                              now: now,
+                                              height: 310 * scale,
+                                            ),
+                                          ),
+                                          SkyDetails(
+                                            settings: s,
+                                            forecast: f,
+                                            now: now,
+                                          ),
+                                          if (controller.error
+                                              case final error?)
+                                            _Notice(
+                                              error,
+                                              icon: Icons.cloud_off_outlined,
+                                            ),
+                                          if (f.notice != null)
+                                            _Notice(
+                                              f.notice!,
+                                              icon: Icons.info_outline,
+                                            ),
+                                          if (controller.backgroundError !=
+                                              null)
+                                            _Notice(
+                                              controller.backgroundError!,
+                                              icon: Icons.schedule,
+                                            ),
+                                          const SizedBox(height: 6),
+                                          _SectionTitle(
+                                            'Hourly forecast',
+                                            trailing: 'NEXT 24 HOURS',
+                                          ),
+                                          const SizedBox(height: 8),
+                                          if (hours.isEmpty)
+                                            const _Card(
+                                              child: Padding(
+                                                padding: EdgeInsets.all(22),
+                                                child: Text(
+                                                  'Your saved hourly forecast has ended. Refresh when you’re online.',
+                                                ),
+                                              ),
+                                            )
+                                          else
+                                            ForecastExplorer(
+                                              selection: hourSelection,
+                                              key: ValueKey(
+                                                'card-hours-${s.place.id}',
+                                              ),
+                                              forecast: f,
+                                              now: now,
+                                              settings: s,
+                                            ),
+                                          const SizedBox(height: 16),
+                                          const _SectionTitle(
+                                            'Daily forecast',
+                                            trailing: 'HIGH / LOW',
+                                          ),
+                                          const SizedBox(height: 8),
+                                          DailyForecastList(
+                                            key: ValueKey(
+                                              'forecast-days-${s.place.id}',
+                                            ),
+                                            forecast: f,
+                                            settings: s,
+                                            now: now,
+                                          ),
+                                          const SizedBox(height: 16),
+                                          const _SectionTitle(
+                                            'Outside, in detail',
+                                          ),
+                                          const SizedBox(height: 14),
+                                          LayoutBuilder(
+                                            builder: (context, constraints) {
+                                              final tiles = [
+                                                _Metric(
+                                                  icon:
+                                                      Icons.thermostat_outlined,
+                                                  label: 'FEELS LIKE',
+                                                  value: s.temperature(
+                                                    f.feelsLike,
+                                                  ),
+                                                  detail:
+                                                      f.feelsLike == null
+                                                          ? 'Not reported by source'
+                                                          : 'Apparent temperature',
+                                                ),
+                                                _Metric(
+                                                  icon: Icons.air,
+                                                  label: 'WIND',
+                                                  value: s.wind(f.wind),
+                                                  detail: 'Near the surface',
+                                                ),
+                                                _Metric(
+                                                  icon:
+                                                      Icons.water_drop_outlined,
+                                                  label: 'HUMIDITY',
+                                                  value:
+                                                      f.humidity == null
+                                                          ? '—'
+                                                          : '${f.humidity!.round()}%',
+                                                  detail: 'Relative humidity',
+                                                ),
+                                                _Metric(
+                                                  icon: Icons.umbrella_outlined,
+                                                  label: 'PRECIPITATION',
+                                                  value: probability(
+                                                    f.nextHourRain(now),
+                                                  ),
+                                                  detail:
+                                                      'Chance in the next hour',
+                                                ),
+                                              ];
+                                              return Wrap(
+                                                spacing: 12,
+                                                runSpacing: 12,
+                                                children:
+                                                    tiles
+                                                        .map(
+                                                          (t) => SizedBox(
+                                                            width:
+                                                                (constraints
+                                                                        .maxWidth -
+                                                                    12) /
+                                                                2,
+                                                            child: t,
+                                                          ),
+                                                        )
+                                                        .toList(),
+                                              );
+                                            },
+                                          ),
+                                          const SizedBox(height: 24),
+                                          _SourceCard(
+                                            forecast: f,
+                                            onTap: () => _settings(context),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 24),
+                                        Center(
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(
+                                                Icons.phonelink_lock_outlined,
+                                                size: 14,
+                                                color: muted,
+                                              ),
+                                              const SizedBox(width: 7),
+                                              Flexible(
+                                                child: Text(
+                                                  s.hourly
+                                                      ? 'Stored on this device · hourly checks'
+                                                      : 'Stored on this device · manual updates',
+                                                  style: const TextStyle(
+                                                    fontSize: 11,
+                                                    color: muted,
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 36),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -467,13 +669,8 @@ class _Metric extends StatelessWidget {
 }
 
 class _SourceCard extends StatelessWidget {
-  const _SourceCard({
-    required this.forecast,
-    required this.settings,
-    required this.onTap,
-  });
+  const _SourceCard({required this.forecast, required this.onTap});
   final Forecast forecast;
-  final Settings settings;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => InkWell(
@@ -503,15 +700,16 @@ class _SourceCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Updated ${age(forecast.fetchedAt, DateTime.now())}'
-                  '${forecast.station == null ? '' : ' · ${forecast.station}'}',
+                  forecast.station == null
+                      ? 'Weather source settings'
+                      : 'Forecast station · ${forecast.station}',
                   style: const TextStyle(fontSize: 11, color: muted),
                 ),
                 if (forecast.source == WeatherSource.openMeteo)
                   const Padding(
                     padding: EdgeInsets.only(top: 5),
                     child: Text(
-                      'Open-Meteo · CC BY 4.0 · official alerts unavailable',
+                      'Open-Meteo · CC BY 4.0',
                       style: TextStyle(fontSize: 10, color: muted),
                     ),
                   ),
@@ -597,35 +795,6 @@ class _Notice extends StatelessWidget {
   );
 }
 
-class _AlertCard extends StatelessWidget {
-  const _AlertCard({required this.alert});
-  final WeatherAlert alert;
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0xffffe8df),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: ExpansionTile(
-      shape: const Border(),
-      leading: const Icon(Icons.warning_amber, color: Color(0xffa54d35)),
-      title: Text(
-        alert.title,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      ),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: SelectableText(
-            alert.detail,
-            style: const TextStyle(fontSize: 12, height: 1.5),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 class _EmptyForecast extends StatelessWidget {
   const _EmptyForecast({required this.controller, required this.onChoosePlace});
   final WeatherController controller;
@@ -639,16 +808,14 @@ class _EmptyForecast extends StatelessWidget {
           const Icon(Icons.wb_sunny_outlined, size: 65, color: orange),
           const SizedBox(height: 24),
           Text(
-            controller.loading
-                ? 'Looking at the sky…'
-                : 'Let’s check the weather',
+            controller.loading ? 'Loading forecast' : 'Forecast unavailable',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 14),
           Text(
             controller.error ??
-                'Getting a forecast directly from the weather service.',
+                'Getting the forecast for ${controller.settings.place.name}…',
             textAlign: TextAlign.center,
             style: const TextStyle(color: muted, fontSize: 13, height: 1.5),
           ),
@@ -671,7 +838,8 @@ class _EmptyForecast extends StatelessWidget {
 }
 
 class PlaceSheet extends StatefulWidget {
-  const PlaceSheet({super.key, required this.controller});
+  const PlaceSheet({super.key, required this.controller, this.desktop = false});
+  final bool desktop;
   final WeatherController controller;
   @override
   State<PlaceSheet> createState() => _PlaceSheetState();
@@ -724,6 +892,7 @@ class _PlaceSheetState extends State<PlaceSheet> {
     }
     setState(() {
       searching = true;
+      results = [];
       error = null;
     });
     debounce = Timer(const Duration(milliseconds: 400), () async {
@@ -738,7 +907,7 @@ class _PlaceSheetState extends State<PlaceSheet> {
         if (!mounted || token != generation) return;
         setState(() {
           error =
-              'City search needs a connection. You can still choose a city below.';
+              'Online search is unavailable. Recent cities are available offline.';
           searching = false;
         });
       }
@@ -754,8 +923,33 @@ class _PlaceSheetState extends State<PlaceSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final current = widget.controller.settings;
+    final query = input.text.trim().toLowerCase();
+    final recent =
+        {
+              if (!current.place.isCurrentLocation)
+                current.place.id: current.place,
+              for (final place in current.recentPlaces) place.id: place,
+            }.values
+            .where(
+              (place) =>
+                  query.length < 2 ||
+                  '${place.name} ${place.subtitle}'.toLowerCase().contains(
+                    query,
+                  ),
+            )
+            .toList();
+    final savedIds = recent.map((place) => place.id).toSet();
     final places =
-        input.text.trim().length < 2 || error != null ? suggested : results;
+        (query.length < 2 ? suggested : results)
+            .where((place) => !savedIds.contains(place.id))
+            .toList();
+
+    void choose(Place place) {
+      Navigator.pop(context);
+      unawaited(widget.controller.selectPlace(place));
+    }
+
     final media = MediaQuery.of(context);
     final available = math.max(
       0.0,
@@ -770,21 +964,11 @@ class _PlaceSheetState extends State<PlaceSheet> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.only(bottom: 20),
           children: [
-            Text(
-              'Find your sky',
-              style: TextStyle(
-                fontSize: available < 300 ? 21 : 27,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (available >= 300) ...[
-              const SizedBox(height: 8),
+            if (!widget.desktop)
               const Text(
-                'Use your location, or choose a city.',
-                style: TextStyle(color: muted, fontSize: 12),
+                'Choose a city',
+                style: TextStyle(fontSize: 23, fontWeight: FontWeight.w600),
               ),
-            ],
-            const SizedBox(height: 10),
             _LocationChoice(
               controller: widget.controller,
               onSelected: () => Navigator.pop(context),
@@ -793,7 +977,14 @@ class _PlaceSheetState extends State<PlaceSheet> {
             TextField(
               controller: input,
               onChanged: search,
-              autofocus: false,
+              autofocus: widget.desktop,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) {
+                final matches = [...recent, ...places];
+                if (query.length >= 2 && matches.length == 1) {
+                  choose(matches.single);
+                }
+              },
               decoration: InputDecoration(
                 hintText: 'Search a city or postal code',
                 prefixIcon: const Icon(Icons.search),
@@ -822,38 +1013,45 @@ class _PlaceSheetState extends State<PlaceSheet> {
                   style: const TextStyle(color: muted, fontSize: 12),
                 ),
               ),
-            if (places.isEmpty && !searching)
+            if (places.isEmpty && recent.isEmpty && !searching && error == null)
               const Padding(
                 padding: EdgeInsets.all(20),
                 child: Text('No cities found. Try a nearby larger city.'),
               ),
-            for (final place in places)
-              ListTile(
-                key: ValueKey('city-${place.id}'),
-                selected: place.id == widget.controller.settings.place.id,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.location_city_outlined),
-                title: Text(place.name),
-                subtitle: Text(place.subtitle),
-                trailing:
-                    place.id == widget.controller.settings.place.id
-                        ? const Icon(
-                          Icons.check_circle_outline,
-                          semanticLabel: 'Current city',
-                        )
-                        : const Icon(Icons.north_east, size: 18),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(
-                    widget.controller.update(
-                      widget.controller.settings.copyWith(
-                        place: place,
-                        source: WeatherSource.auto,
-                      ),
-                    ),
-                  );
-                },
+            for (final (label, cities) in [
+              ('Recent cities', recent),
+              (
+                query.length < 2 ? 'Suggested cities' : 'Search results',
+                places,
               ),
+            ])
+              if (cities.isNotEmpty) ...[
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                for (final place in cities)
+                  ListTile(
+                    key: ValueKey('city-${place.id}'),
+                    selected: place.id == widget.controller.settings.place.id,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.location_city_outlined),
+                    title: Text(place.name),
+                    subtitle: Text(place.subtitle),
+                    trailing:
+                        place.id == widget.controller.settings.place.id
+                            ? const Icon(
+                              Icons.check_circle_outline,
+                              semanticLabel: 'Current city',
+                            )
+                            : const Icon(Icons.north_east, size: 18),
+                    onTap: () => choose(place),
+                  ),
+              ],
             const Text(
               'City search by Open-Meteo / GeoNames',
               style: TextStyle(fontSize: 10, color: muted),
@@ -866,24 +1064,13 @@ class _PlaceSheetState extends State<PlaceSheet> {
 }
 
 class SettingsSheet extends StatelessWidget {
-  const SettingsSheet({super.key, required this.controller});
+  const SettingsSheet({
+    super.key,
+    required this.controller,
+    this.desktop = false,
+  });
+  final bool desktop;
   final WeatherController controller;
-  Future<void> openLink(BuildContext context, String url) async {
-    try {
-      await const MethodChannel(
-        'dev.jeeth.daybreak/actions',
-      ).invokeMethod<void>('openLink', {'url': url});
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open your browser. Try again.'),
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> addWidget(BuildContext context, String provider) async {
     try {
       if (await HomeWidget.isRequestPinWidgetSupported() != true) {
@@ -908,207 +1095,171 @@ class SettingsSheet extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final s = controller.settings;
+      Widget options([ScrollController? scrollController]) => ListView(
+        controller: scrollController,
+        shrinkWrap: desktop,
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 30),
+        children: [
+          if (!desktop)
+            const Text(
+              'Weather settings',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+            ),
+          _LocationChoice(controller: controller),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Fahrenheit'),
+            subtitle: const Text(
+              'Temperature in °F · wind in mph',
+              style: TextStyle(fontSize: 12),
+            ),
+            value: s.fahrenheit,
+            onChanged: (v) => controller.update(s.copyWith(fahrenheit: v)),
+          ),
+          if (androidWeatherWidgets || iosWeatherWidgets)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Hourly background checks'),
+              subtitle: Text(
+                iosWeatherWidgets
+                    ? 'iOS chooses when checks run. Opening the app catches up.'
+                    : 'Android may delay checks to save battery. Opening the app catches up.',
+                style: const TextStyle(fontSize: 12),
+              ),
+              value: s.hourly,
+              onChanged: (v) => controller.update(s.copyWith(hourly: v)),
+            ),
+          const Divider(height: 36),
+          Text(
+            'Weather source for ${s.place.name}',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          ),
+          if (controller.forecast case final forecast?)
+            Text(
+              'Using ${forecast.source.label}. ${forecast.notice ?? ''}'.trim(),
+              style: const TextStyle(color: muted, fontSize: 12),
+            ),
+          const SizedBox(height: 8),
+          for (final source in WeatherSource.values.where(
+            (source) => source.supports(s.place),
+          ))
+            RadioListTile<WeatherSource>(
+              contentPadding: EdgeInsets.zero,
+              title: Text(source.label, style: const TextStyle(fontSize: 14)),
+              subtitle: Text(
+                source.description,
+                style: const TextStyle(fontSize: 11),
+              ),
+              value: source,
+              groupValue: s.source,
+              onChanged: (value) {
+                if (value != null) {
+                  unawaited(controller.update(s.copyWith(source: value)));
+                }
+              },
+            ),
+          if (androidWeatherWidgets) ...[
+            const Divider(height: 36),
+            const Text(
+              'Home-screen widgets',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            for (final option in const [
+              ('1×1', 'Temperature + icon', 'TemperatureWidgetProvider'),
+              ('2×1', 'Temperature, icon + weather', 'SummaryWidgetProvider'),
+              ('2×2', 'Weather, wind + precipitation', 'WeatherWidgetProvider'),
+            ])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 48,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: ink,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    option.$1,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                ),
+                title: Text(option.$2, style: const TextStyle(fontSize: 13)),
+                trailing: const Icon(Icons.add_circle_outline, size: 22),
+                onTap: () => addWidget(context, option.$3),
+              ),
+          ] else if (iosWeatherWidgets) ...[
+            const Divider(height: 36),
+            const Text(
+              'Home-screen widgets',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Touch and hold the Home Screen, tap Edit, then Add Widget and choose Daybreak.',
+              style: TextStyle(color: muted, fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 24),
+          const Text(
+            'Data and privacy',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'No account, ads, analytics, or app server. Settings and forecasts are stored locally. '
+            'Forecast coordinates go directly to the selected weather service. City searches and location timezone lookup go to Open-Meteo. '
+            'Location is optional and requested only while the app is in use.'
+            '${androidWeatherWidgets || iosWeatherWidgets ? ' The saved area is used for background weather checks.' : ''}',
+            style: const TextStyle(color: muted, fontSize: 12, height: 1.6),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Sources & attribution',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          TextButton(
+            onPressed:
+                () => openWeatherLink(
+                  context,
+                  'https://eccc-msc.github.io/open-data/',
+                ),
+            child: const Text('Environment and Climate Change Canada'),
+          ),
+          TextButton(
+            onPressed:
+                () => openWeatherLink(
+                  context,
+                  'https://www.weather.gov/documentation/services-web-api',
+                ),
+            child: const Text('NOAA / National Weather Service'),
+          ),
+          TextButton(
+            onPressed:
+                () => openWeatherLink(context, 'https://open-meteo.com/'),
+            child: const Text('Weather data by Open-Meteo · CC BY 4.0'),
+          ),
+          TextButton(
+            onPressed:
+                () => openWeatherLink(context, 'https://www.geonames.org/'),
+            child: const Text('Location data by GeoNames · CC BY 4.0'),
+          ),
+          const Text(
+            'Open-Meteo’s free endpoint is for non-commercial use. National alerts are shown when supplied by the selected national service; '
+            'Open-Meteo does not supply official alerts. Background checks and the widget are not an emergency warning system.',
+            style: TextStyle(fontSize: 10, color: muted, height: 1.5),
+          ),
+        ],
+      );
+      if (desktop) return options();
       return DraggableScrollableSheet(
         expand: false,
         initialChildSize: .85,
         maxChildSize: .95,
         minChildSize: .5,
-        builder:
-            (_, scrollController) => ListView(
-              controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 30),
-              children: [
-                const Text(
-                  'Make it yours',
-                  style: TextStyle(fontSize: 27, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'A small forecast. A lighter footprint.',
-                  style: TextStyle(color: muted, fontSize: 12),
-                ),
-                const SizedBox(height: 18),
-                _LocationChoice(controller: controller),
-                const SizedBox(height: 12),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Fahrenheit'),
-                  subtitle: const Text(
-                    'Temperature in °F · wind in mph',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  value: s.fahrenheit,
-                  onChanged:
-                      (v) => controller.update(s.copyWith(fahrenheit: v)),
-                ),
-                if (androidWeatherWidgets || iosWeatherWidgets)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Hourly background checks'),
-                    subtitle: Text(
-                      iosWeatherWidgets
-                          ? 'iOS chooses when checks run. Opening the app catches up.'
-                          : 'Android may delay checks to save battery. Opening the app catches up.',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    value: s.hourly,
-                    onChanged: (v) => controller.update(s.copyWith(hourly: v)),
-                  ),
-                const Divider(height: 36),
-                const Text(
-                  'Weather source',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                for (final source in WeatherSource.values)
-                  RadioListTile<WeatherSource>(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      source.label,
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    subtitle: Text(
-                      source.description,
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    value: source,
-                    groupValue: s.source,
-                    onChanged:
-                        (source == WeatherSource.canada &&
-                                    s.place.country != 'CA') ||
-                                (source == WeatherSource.nws &&
-                                    s.place.country != 'US')
-                            ? null
-                            : (v) {
-                              if (v != null) {
-                                unawaited(
-                                  controller.update(s.copyWith(source: v)),
-                                );
-                              }
-                            },
-                  ),
-                if (androidWeatherWidgets) ...[
-                  const Divider(height: 36),
-                  const Text(
-                    'Home-screen widgets',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final option in const [
-                    ('1×1', 'Temperature + icon', 'TemperatureWidgetProvider'),
-                    (
-                      '2×1',
-                      'Temperature, icon + weather',
-                      'SummaryWidgetProvider',
-                    ),
-                    (
-                      '2×2',
-                      'Weather, wind + precipitation',
-                      'WeatherWidgetProvider',
-                    ),
-                  ])
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Container(
-                        width: 48,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: ink,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          option.$1,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        option.$2,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                      trailing: const Icon(Icons.add_circle_outline, size: 22),
-                      onTap: () => addWidget(context, option.$3),
-                    ),
-                ] else if (iosWeatherWidgets) ...[
-                  const Divider(height: 36),
-                  const Text(
-                    'Home-screen widgets',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Touch and hold the Home Screen, tap Edit, then Add Widget and choose Daybreak.',
-                    style: TextStyle(color: muted, fontSize: 12),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                const Text(
-                  'Your phone is the whole app',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'No account, ads, analytics, or app server. Settings and forecasts are stored locally. '
-                  'Forecast coordinates go directly to the selected weather service. City searches and location timezone lookup go to Open-Meteo. '
-                  'Location is optional and requested only while the app is in use.'
-                  '${androidWeatherWidgets || iosWeatherWidgets ? ' The saved area is used for background weather checks.' : ''}',
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 12,
-                    height: 1.6,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Sources & attribution',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-                TextButton(
-                  onPressed:
-                      () => openLink(
-                        context,
-                        'https://eccc-msc.github.io/open-data/',
-                      ),
-                  child: const Text('Environment and Climate Change Canada'),
-                ),
-                TextButton(
-                  onPressed:
-                      () => openLink(
-                        context,
-                        'https://www.weather.gov/documentation/services-web-api',
-                      ),
-                  child: const Text('NOAA / National Weather Service'),
-                ),
-                TextButton(
-                  onPressed: () => openLink(context, 'https://open-meteo.com/'),
-                  child: const Text('Weather data by Open-Meteo · CC BY 4.0'),
-                ),
-                TextButton(
-                  onPressed:
-                      () => openLink(context, 'https://www.geonames.org/'),
-                  child: const Text('Location data by GeoNames · CC BY 4.0'),
-                ),
-                const Text(
-                  'Open-Meteo’s free endpoint is for non-commercial use. National alerts are shown when supplied by the selected national service; '
-                  'Open-Meteo does not supply official alerts. Background checks and the widget are not an emergency warning system.',
-                  style: TextStyle(fontSize: 10, color: muted, height: 1.5),
-                ),
-                const SizedBox(height: 16),
-                const Center(
-                  child: Text(
-                    'DAYBREAK  /  1.6',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: muted,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        builder: (_, scrollController) => options(scrollController),
       );
     },
   );

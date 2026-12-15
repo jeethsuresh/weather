@@ -1,7 +1,5 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'interaction_juice.dart';
 import '../controller.dart';
 import '../models.dart';
@@ -10,11 +8,14 @@ import 'sky_weather.dart';
 import 'forecast_cards.dart';
 import 'forecast_explorer.dart';
 import 'forecast_feedback.dart';
+import 'forecast_status.dart';
+import 'forecast_chart_data.dart';
 export 'flip_weather_card.dart';
 
 /// Use the app window, which changes when a Razr opens or closes, rather than
 /// physical display pixels or a manufacturer/model check.
-bool useCompactWeatherLayout(Size window) => window.height <= 600;
+bool useCompactWeatherLayout(Size window) =>
+    window.height <= 600 && window.width <= 640;
 
 const _paper = Color(0xffe8f2fc);
 const _soft = Color(0xffbbd4e9);
@@ -35,8 +36,8 @@ class CompactWeatherView extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = controller.settings;
     final f = controller.forecast;
-    final now = DateTime.now();
-    final hours = f?.upcoming(now) ?? <HourForecast>[];
+    final now = controller.repository.api.now();
+    final hours = f == null ? <HourForecast>[] : upcomingChartHours(f, now);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
@@ -86,10 +87,8 @@ class CompactWeatherView extends StatelessWidget {
                                       ),
                                     ),
                                     Text(
-                                      f == null
-                                          ? 'DAYBREAK'
-                                          : '${DateFormat('EEE, MMM d').format(s.place.local(now))} · Updated ${age(f.fetchedAt, now)}',
-                                      maxLines: 1,
+                                      f?.source.label ?? 'DAYBREAK',
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: _soft,
@@ -142,32 +141,33 @@ class CompactWeatherView extends StatelessWidget {
                     final scale = MediaQuery.textScalerOf(
                       context,
                     ).scale(1).clamp(1.0, 2.5);
-                    final currentHeight = math.min(
-                      220.0,
-                      math.max(184.0, bounds.maxHeight - 8),
+                    final cardHeight = (bounds.maxHeight - 42).clamp(
+                      246.0,
+                      272.0,
                     );
                     return RefreshIndicator(
                       onRefresh: () => controller.refresh(force: true),
                       color: ink,
                       child: ListView(
-                        key: const PageStorageKey('compact-weather-scroll'),
+                        key: PageStorageKey(
+                          'compact-weather-scroll-${s.place.id}',
+                        ),
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
                         children: [
+                          OfficialAlerts(
+                            forecast: f,
+                            place: s.place,
+                            now: now,
+                            loading: controller.loading,
+                            dark: true,
+                          ),
                           if (f == null)
                             _EmptyCompact(
                               controller: controller,
                               onPlaces: onPlaces,
                             )
                           else ...[
-                            if (controller.error != null || f.staleAt(now))
-                              _CompactNotice(
-                                controller.error ??
-                                    'Saved conditions · ${age(f.observedAt, now)}',
-                              ),
-                            if (f.notice != null) _CompactNotice(f.notice!),
-                            if (controller.backgroundError != null)
-                              _CompactNotice(controller.backgroundError!),
                             ForecastRefreshFeedback(
                               key: ValueKey('card-current-${s.place.id}'),
                               forecast: f,
@@ -177,7 +177,7 @@ class CompactWeatherView extends StatelessWidget {
                                 settings: s,
                                 now: now,
                                 compact: true,
-                                height: currentHeight * scale,
+                                height: cardHeight * scale,
                               ),
                             ),
                             SkyDetails(
@@ -186,19 +186,19 @@ class CompactWeatherView extends StatelessWidget {
                               now: now,
                               dark: true,
                             ),
-                            if (hours.isNotEmpty) ...[
-                              const Padding(
-                                padding: EdgeInsets.fromLTRB(8, 12, 8, 6),
-                                child: Text(
-                                  'THE HOURS AHEAD',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    letterSpacing: 1.7,
-                                    color: _soft,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
+                            if (controller.error case final error?)
+                              _CompactNotice(error),
+                            if (f.notice != null) _CompactNotice(f.notice!),
+                            if (controller.backgroundError != null)
+                              _CompactNotice(controller.backgroundError!),
+                            const _CompactHeading(
+                              'Hourly forecast · Next 24 hours',
+                            ),
+                            if (hours.isEmpty)
+                              const _CompactNotice(
+                                'Your saved hourly forecast has ended. Refresh when you’re online.',
+                              )
+                            else
                               ForecastExplorer(
                                 selection: selection,
                                 key: ValueKey('card-hours-${s.place.id}'),
@@ -207,86 +207,15 @@ class CompactWeatherView extends StatelessWidget {
                                 settings: s,
                                 compact: true,
                               ),
-                            ],
-                            if (f.days.isNotEmpty)
-                              const Padding(
-                                padding: EdgeInsets.fromLTRB(8, 12, 8, 6),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        'A LITTLE FURTHER OUT',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          letterSpacing: 1.7,
-                                          color: _soft,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      'HIGH / LOW',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: _soft,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (f.days.isNotEmpty)
-                              DailyForecastList(
-                                key: ValueKey('forecast-days-${s.place.id}'),
-                                forecast: f,
-                                settings: s,
-                                compact: true,
-                              ),
-                            for (final alert in f.alerts.where(
-                              (a) =>
-                                  a.expires == null || a.expires!.isAfter(now),
-                            ))
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Card(
-                                  color: const Color(0xfff6d3b0),
-                                  child: ExpansionTile(
-                                    iconColor: ink,
-                                    collapsedIconColor: ink,
-                                    title: Text(
-                                      alert.title,
-                                      style: const TextStyle(
-                                        color: ink,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    leading: const Icon(
-                                      Icons.warning_amber,
-                                      color: ink,
-                                    ),
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.all(16),
-                                        child: Text(
-                                          alert.detail,
-                                          style: const TextStyle(
-                                            color: ink,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            TextButton(
-                              onPressed: onSettings,
-                              child: Text(
-                                f.source.label,
-                                style: const TextStyle(
-                                  color: _soft,
-                                  fontSize: 11,
-                                ),
-                              ),
+                            const _CompactHeading(
+                              'Daily forecast · High / Low',
+                            ),
+                            DailyForecastList(
+                              key: ValueKey('forecast-days-${s.place.id}'),
+                              forecast: f,
+                              settings: s,
+                              compact: true,
+                              now: now,
                             ),
                             if (f.source == WeatherSource.openMeteo)
                               const Text(
@@ -307,6 +236,24 @@ class CompactWeatherView extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CompactHeading extends StatelessWidget {
+  const _CompactHeading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 12,
+        color: _soft,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }
 
 class _CompactNotice extends StatelessWidget {
@@ -338,11 +285,17 @@ class _EmptyCompact extends StatelessWidget {
           const Icon(Icons.wb_sunny_outlined, color: ink, size: 34),
           const SizedBox(height: 12),
           Text(
-            controller.error ?? 'Getting your forecast…',
+            controller.error ??
+                'Getting the forecast for ${controller.settings.place.name}…',
             textAlign: TextAlign.center,
             style: const TextStyle(color: ink, fontSize: 14),
           ),
           const SizedBox(height: 12),
+          if (!controller.loading)
+            FilledButton(
+              onPressed: () => controller.refresh(force: true),
+              child: const Text('Try again'),
+            ),
           OutlinedButton(
             onPressed: onPlaces,
             child: const Text('Choose a city'),

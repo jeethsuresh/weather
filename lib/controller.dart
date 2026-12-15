@@ -28,6 +28,8 @@ class WeatherController extends ChangeNotifier {
   bool loading = true, initialized = false;
   int _revision = 0;
   bool _disposed = false;
+  Future<void> _settingsWrite = Future.value();
+  Future<void> _widgetWrite = Future.value();
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -44,7 +46,7 @@ class WeatherController extends ChangeNotifier {
     if (cached != null && _revision == 0 && !_disposed) {
       await _publish(selected, cached);
     }
-    await refresh();
+    if (_revision == 0 && !_disposed) await refresh();
   }
 
   Future<void> _schedule() async {
@@ -65,6 +67,14 @@ class WeatherController extends ChangeNotifier {
     error = null;
     _notify();
     try {
+      await _settingsWrite;
+      if (revision != _revision || _disposed) return;
+      if (forecast == null) {
+        final cached = await repository.cached(selected);
+        if (revision != _revision || _disposed) return;
+        forecast = cached;
+        if (cached != null) _notify();
+      }
       final value = await repository.refresh(selected, force: force);
       if (revision != _revision || _disposed) return;
       forecast = value;
@@ -83,40 +93,99 @@ class WeatherController extends ChangeNotifier {
     }
   }
 
+  Future<void> selectPlace(Place place) {
+    final preferred =
+        place.id == settings.place.id
+            ? settings.source
+            : settings.citySources[place.id] ?? WeatherSource.auto;
+    return update(
+      settings.copyWith(
+        place: place,
+        source: preferred.supports(place) ? preferred : WeatherSource.auto,
+      ),
+    );
+  }
+
   Future<void> update(Settings value) async {
-    if (value.place.id != settings.place.id ||
-        value.place.isCurrentLocation != settings.place.isCurrentLocation) {
+    final previous = settings;
+    final placeChanged =
+        value.place.id != previous.place.id ||
+        value.place.isCurrentLocation != previous.place.isCurrentLocation;
+    if (placeChanged) {
       ++_locationRevision;
       locationError = null;
       locationIssue = null;
     }
-    final weatherChanged = value.cacheKey != settings.cacheKey;
+    final weatherChanged = value.cacheKey != previous.cacheKey;
+    final sources = {...previous.citySources};
+    // Migrate the active preference from settings saved by earlier versions.
+    if (previous.source != WeatherSource.auto) {
+      sources[previous.place.id] = previous.source;
+    }
+    if (value.source == WeatherSource.auto) {
+      sources.remove(value.place.id);
+    } else {
+      sources[value.place.id] = value.source;
+    }
+    final recent = [
+      if (!value.place.isCurrentLocation) value.place,
+      if (!previous.place.isCurrentLocation &&
+          previous.place.id != value.place.id)
+        previous.place,
+      ...previous.recentPlaces.where(
+        (p) => p.id != value.place.id && p.id != previous.place.id,
+      ),
+    ];
+    value = value.copyWith(
+      citySources: sources,
+      recentPlaces: recent.take(8).toList(),
+    );
     final revision = ++_revision;
     settings = value;
+    if (weatherChanged) forecast = null;
+    loading = forecast == null;
     error = null;
-    await repository.saveSettings(value);
+    final selected = value;
+    final save = _settingsWrite.then((_) => repository.saveSettings(selected));
+    _settingsWrite = save.then<void>((_) {}, onError: (Object error) {});
+    _notify();
+    try {
+      await save;
+    } catch (_) {
+      if (revision != _revision || _disposed) return;
+      loading = false;
+      error = 'Couldn’t save your weather settings.';
+      _notify();
+      return;
+    }
     if (revision != _revision || _disposed) return;
-    if (weatherChanged) {
+    if (forecast == null) {
       final cached = await repository.cached(value);
       if (revision != _revision || _disposed) return;
       forecast = cached;
     }
-    loading = false;
+    loading = forecast == null;
     _notify();
     // Clear old-city widget data immediately, even when the new city is offline.
     await _publish(value, forecast);
+    if (revision != _revision || _disposed) return;
     await _schedule();
     if (revision != _revision || _disposed) return;
     if (weatherChanged || forecast == null) await refresh();
   }
 
-  Future<void> _publish(Settings s, Forecast? value) async {
-    try {
-      await publish(repository, s, value);
-    } catch (_) {
-      backgroundError =
-          'The widget could not be updated. Your forecast is still available here.';
-    }
+  Future<void> _publish(Settings s, Forecast? value) {
+    final revision = _revision;
+    return _widgetWrite = _widgetWrite.then((_) async {
+      if (revision != _revision || _disposed) return;
+      try {
+        await publish(repository, s, value);
+      } catch (_) {
+        backgroundError =
+            'The widget could not be updated. Your forecast is still available here.';
+        _notify();
+      }
+    });
   }
 
   Future<bool> useCurrentLocation({bool requestPermission = true}) async {
@@ -131,7 +200,7 @@ class WeatherController extends ChangeNotifier {
         requestPermission: requestPermission,
       );
       if (_disposed || revision != _locationRevision) return false;
-      await update(settings.copyWith(place: place, source: WeatherSource.auto));
+      await selectPlace(place);
       return true;
     } on LocationFailure catch (failure) {
       if (_disposed || revision != _locationRevision) return false;

@@ -55,8 +55,9 @@ class _FlipWeatherCardState extends State<FlipWeatherCard>
     }
   }
 
-  void flip() {
-    setState(() => back = !back);
+  void showFace(bool showBack) {
+    if (back == showBack) return;
+    setState(() => back = showBack);
     PageStorage.maybeOf(
       context,
     )?.writeState(context, back, identifier: widget.storageId ?? widget.id);
@@ -75,6 +76,24 @@ class _FlipWeatherCardState extends State<FlipWeatherCard>
 
   @override
   bool get wantKeepAlive => true;
+
+  Widget faceButton(bool forBack, String label, Color foreground) => Semantics(
+    selected: back == forBack,
+    child: TextButton(
+      key: ValueKey('face-${forBack ? 'rain' : 'temperature'}'),
+      onPressed: () => showFace(forBack),
+      style: TextButton.styleFrom(
+        foregroundColor: foreground,
+        backgroundColor:
+            back == forBack
+                ? foreground.withValues(alpha: .12)
+                : Colors.transparent,
+        minimumSize: const Size(48, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+      child: Text(label),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -140,72 +159,48 @@ class _FlipWeatherCardState extends State<FlipWeatherCard>
                           ),
                         ),
                       ),
-                      Semantics(
-                        button: true,
-                        label:
-                            showingBack
-                                ? 'Show temperature forecast'
-                                : 'Show rain and wind',
-                        child: Material(
-                          color: Colors.transparent,
-                          shape: shape,
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            key: ValueKey('flip-${widget.id}'),
-                            onTap: flip,
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                      Material(
+                        color: Colors.transparent,
+                        shape: shape,
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Wrap(
+                                spacing: 4,
                                 children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          widget.title,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: foreground.withValues(
-                                              alpha: .8,
-                                            ),
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 1.2,
-                                          ),
-                                        ),
-                                      ),
-                                      if (widget.headerAction != null)
-                                        widget.headerAction!,
-                                      ExcludeSemantics(
-                                        child: ElasticArt(
-                                          gain: 2,
-                                          child: Icon(
-                                            Icons.flip,
-                                            size: 16,
-                                            color: foreground.withValues(
-                                              alpha: .6,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Expanded(
-                                    child: KeyedSubtree(
-                                      key: ValueKey(
-                                        '${widget.id}-${showingBack ? 'back' : 'front'}',
-                                      ),
-                                      child:
-                                          showingBack
-                                              ? widget.back
-                                              : widget.front,
-                                    ),
-                                  ),
+                                  faceButton(false, 'Temperature', foreground),
+                                  faceButton(true, 'Rain & wind', foreground),
                                 ],
                               ),
-                            ),
+                              Wrap(
+                                spacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    widget.title,
+                                    style: TextStyle(
+                                      color: foreground,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (widget.headerAction != null)
+                                    widget.headerAction!,
+                                ],
+                              ),
+                              Expanded(
+                                child: KeyedSubtree(
+                                  key: ValueKey(
+                                    '${widget.id}-${showingBack ? 'back' : 'front'}',
+                                  ),
+                                  child:
+                                      showingBack ? widget.back : widget.front,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

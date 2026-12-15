@@ -16,7 +16,7 @@
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingStart="3dp">
             <ImageView android:id="@+id/weather_icon" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:src="@drawable/widget_partly" android:scaleType="fitCenter" android:maxHeight="36dp" android:adjustViewBounds="true" android:importantForAccessibility="no" />
             <ImageView android:id="@+id/temperature_graph" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="3dp" android:src="@drawable/widget_graph_preview" android:scaleType="fitXY" android:importantForAccessibility="no" />
-            <TextView android:id="@+id/graph_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="2pm–2am" android:textSize="11sp" android:textColor="#BCD4E9" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/graph_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Next 12 hours" android:textSize="11sp" android:textColor="#BCD4E9" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
         </LinearLayout>
     </LinearLayout>
     <TextView android:id="@+id/condition" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Partly cloudy" android:textSize="11sp" android:textColor="#E1EFFB" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" />
