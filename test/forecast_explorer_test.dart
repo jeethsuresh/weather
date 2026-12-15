@@ -116,8 +116,8 @@ void main() {
         find.byKey(const ValueKey('forecast-explorer-chart')),
         findsNothing,
       );
-      // Flip from the header, not the interactive chart.
-      await tester.tap(find.textContaining('FORECAST ·'));
+      // Switch to the rain and wind face.
+      await tester.tap(find.byKey(const ValueKey('face-rain')));
       await tester.pumpAndSettle();
       expect(find.byType(WeatherChart), findsOneWidget);
       expect(find.text('Not reported'), findsNWidgets(2));
@@ -131,16 +131,33 @@ void main() {
   );
 
   testWidgets(
-    'original chart scrub and keyboard synchronize the strip, preserve gaps and fold state',
+    'both main charts are static and pressing Enter on an hourly cell selects it',
     (tester) async {
       await tester.pumpWidget(scene());
       final chart = find.byKey(const ValueKey('hero-temperature-chart'));
-      await tester.drag(chart, const Offset(400, 0));
+      await tester.tap(chart);
+      await tester.drag(chart, const Offset(300, 0));
       await tester.pumpAndSettle();
-      expect(selection.time, forecast.hours.last.time);
-      Focus.of(tester.element(chart)).requestFocus();
+      expect(selection.time, isNull);
+      final rainButton = find.byKey(const ValueKey('face-rain'));
+      await tester.tap(rainButton);
+      await tester.pumpAndSettle();
+      final rainChart = find.byKey(const ValueKey('precipitation-graph'));
+      await tester.tap(rainChart);
+      await tester.drag(rainChart, const Offset(300, 0));
+      Focus.of(tester.element(find.text('Rain & wind'))).requestFocus();
       await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(selection.time, isNull);
+      await tester.tap(find.byKey(const ValueKey('face-temperature')));
+      await tester.pumpAndSettle();
+      final cell = find.byKey(
+        ValueKey('hour-pip-${forecast.hours[1].time.toIso8601String()}'),
+      );
+      Focus.of(tester.element(cell)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(selection.time, forecast.hours[1].time);
       await tester.pumpWidget(scene(compact: true, reduced: true));

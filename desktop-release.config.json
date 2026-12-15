@@ -5,12 +5,16 @@
   "name": "Daybreak",
   "directory": ".",
   "engine": "flutter",
-  "version": "1.7.1",
-  "versionCode": 1701,
+  "version": "1.8.0",
+  "versionCode": 1800,
   "entries": {
     "macos": "Daybreak.app"
   },
   "changes": [
-    "Removed the moon-phase caption and duplicate moon icon below the main weather card for a cleaner forecast."
+    "Official alerts appear beside the city and weather source, with severity, active counts and links to the official details.",
+    "Current and hourly readings show local times and forecast freshness. Expired daily forecasts drop out.",
+    "Switch between Temperature and Rain & wind with labeled controls. Choose a forecast hour from the hourly strip.",
+    "Recent cities are available offline, and Daybreak remembers each city’s weather source.",
+    "Use keyboard shortcuts and the macOS menu to choose a city, refresh or open settings."
   ]
 }

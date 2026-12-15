@@ -44,6 +44,7 @@ class _ForecastExplorerState extends State<ForecastExplorer> {
       listenable: controller,
       builder:
           (context, _) => HourlyForecastStrip(
+            key: PageStorageKey('hours-$identity'),
             hours: hours,
             settings: widget.settings,
             compact: widget.compact,

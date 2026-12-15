@@ -6,7 +6,8 @@
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="8dp">
         <TextView android:id="@+id/temperature" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2" android:gravity="bottom" android:text="16°" android:textSize="28sp" android:textColor="#FFFFFF" android:fontFamily="sans-serif-light" android:includeFontPadding="false" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="30sp" android:autoSizeStepGranularity="1sp" />
         <TextView android:id="@+id/condition" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:text="Partly cloudy" android:textSize="11sp" android:textColor="#E1EFFB" android:includeFontPadding="false" android:maxLines="2" android:ellipsize="end" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" />
-    </LinearLayout>
+            <TextView android:id="@+id/widget_freshness" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="10sp" android:textColor="#FFD29C" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" android:visibility="gone" />
+</LinearLayout>
 </LinearLayout>
 
 </FrameLayout>

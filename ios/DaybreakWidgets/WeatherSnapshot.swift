@@ -49,6 +49,7 @@ struct WeatherSnapshot: Decodable {
     let observedAt: Double
     let hours: [Hour]
     let alerts: [Alert]
+    let officialAlertsAvailable: Bool?
     let kind: String
 
     static func load() -> WeatherSnapshot? {
@@ -71,7 +72,7 @@ struct WeatherSnapshot: Decodable {
                     summary: "Partly cloudy", wind: "14 km/h",
                     fetchedAt: date.timeIntervalSince1970 * 1_000,
                     observedAt: date.timeIntervalSince1970 * 1_000,
-                    hours: sampleHours, alerts: [], kind: "partly")
+                    hours: sampleHours, alerts: [], officialAlertsAvailable: true, kind: "partly")
     }
 
     var fetched: Date? { fetchedAt > 0 ? Date(timeIntervalSince1970: fetchedAt / 1_000) : nil }
@@ -95,8 +96,38 @@ struct WeatherSnapshot: Decodable {
          observedAt > 0 ? Date(timeIntervalSince1970: observedAt / 1_000 + 10_800) : nil].compactMap { $0 }
     }
 
-    func stale(at date: Date) -> Bool {
-        fetched != nil && staleDates.contains { $0 <= date }
+    func staleLabel(at date: Date) -> String? {
+        guard let fetched else { return nil }
+        if date.timeIntervalSince(fetched) >= 7_200 { return "Saved forecast" }
+        if observedAt > 0 && date.timeIntervalSince1970 - observedAt / 1_000 >= 10_800 {
+            return "Old conditions"
+        }
+        return nil
+    }
+
+    func freshness(at date: Date) -> String {
+        guard let fetched else { return "Open Daybreak to load the forecast" }
+        let minutes = Int(max(0, date.timeIntervalSince(fetched)) / 60)
+        let age: String
+        switch minutes {
+        case 0: age = "just now"
+        case 1..<60: age = "\(minutes)m ago"
+        case 60..<1440: age = "\(minutes / 60)h ago"
+        default: age = "\(minutes / 1440)d ago"
+        }
+        if let stale = staleLabel(at: date) { return "\(stale) · fetched \(age)" }
+        return "Fetched \(age)"
+    }
+
+    func alertStatus(at date: Date) -> String {
+        let active = advisories(at: date)
+        if !active.isEmpty {
+            let count = active.count == 1 ? "1 active official alert" : "\(active.count) active official alerts"
+            return ([count] + active.map(\.title)).joined(separator: ". ")
+        }
+        guard officialAlertsAvailable == true else { return "Official alerts unavailable" }
+        return staleLabel(at: date) == "Saved forecast"
+            ? "No active alerts in the saved forecast" : "No active official alerts"
     }
 
     func isNight(at date: Date) -> Bool {
