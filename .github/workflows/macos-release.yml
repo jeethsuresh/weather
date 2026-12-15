@@ -80,12 +80,20 @@ jobs:
           kill -0 "$pid"
           mkdir -p desktop-dist
           ditto -c -k --keepParent "$app" "desktop-dist/daybreak-$version-mac-arm64.zip"
-      - name: Build the iOS app and WidgetKit extension for Simulator
+      - name: Build and launch the iOS app with its WidgetKit extension
         if: github.event_name == 'pull_request'
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
         run: |
-          xcodebuild -downloadPlatform iOS -buildVersion 26.0
           flutter --no-version-check build ios --simulator --debug --no-pub
-          test -d build/ios/iphonesimulator/Runner.app/PlugIns/DaybreakWidgets.appex
+          app=build/ios/iphonesimulator/Runner.app
+          test -d "$app/PlugIns/DaybreakWidgets.appex"
+          device="$(xcrun simctl create DaybreakSmoke com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-26-2)"
+          trap 'xcrun simctl delete "$device" || true' EXIT
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" dev.jeeth.daybreak
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: daybreak-macos-package
