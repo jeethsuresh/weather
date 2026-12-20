@@ -1,12 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "1.8.0",
-  "versionCode": 17,
+  "version": "1.8.1",
+  "versionCode": 18,
   "changes": [
-    "Official alerts appear beside the city and weather source, with severity, active counts and links to the official details.",
-    "Current and hourly readings show local times and forecast freshness. Expired daily forecasts drop out.",
-    "Switch between Temperature and Rain & wind with labeled controls. Choose a forecast hour from the hourly strip.",
-    "Recent cities are available offline, and Daybreak remembers each city’s weather source.",
-    "Home-screen widgets label stale data, and desktop forecast, city and settings controls work with the keyboard."
+    "See the app version and release date in Settings."
   ]
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build and publish a signed release while keeping the signing key on this Mac."""
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -50,7 +51,9 @@ def main():
     run(flutter, "--no-version-check", "pub", "get", "--enforce-lockfile")
     run(flutter, "--no-version-check", "analyze")
     run(flutter, "--no-version-check", "test", "--reporter", "expanded")
-    run(flutter, "--no-version-check", "build", "apk", "--release", "--target-platform", "android-arm64")
+    run(flutter, "--no-version-check", "build", "apk", "--release", "--target-platform", "android-arm64",
+        "--dart-define=APP_VERSION=" + tag[1:],
+        "--dart-define=RELEASE_DATE=" + datetime.now(timezone.utc).date().isoformat())
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     apk = dist / "daybreak-android-arm64.apk"
