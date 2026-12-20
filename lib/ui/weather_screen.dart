@@ -23,6 +23,7 @@ import 'forecast_explorer.dart';
 import 'forecast_feedback.dart';
 import 'forecast_status.dart';
 import 'forecast_chart_data.dart';
+import '../release_details.dart';
 
 class WeatherScreen extends StatefulWidget {
   const WeatherScreen({super.key, required this.controller});
@@ -1251,6 +1252,10 @@ class SettingsSheet extends StatelessWidget {
             'Open-Meteo does not supply official alerts. Background checks and the widget are not an emergency warning system.',
             style: TextStyle(fontSize: 10, color: muted, height: 1.5),
           ),
+          const Divider(height: 36),
+          const Text('Version', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          const ReleaseDetails(),
         ],
       );
       if (desktop) return options();
