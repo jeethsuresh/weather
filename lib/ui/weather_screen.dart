@@ -116,7 +116,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        showDragHandle: true,
+        // A cover keyboard can leave only one line for the search field.
+        showDragHandle: panel is! PlaceSheet,
         builder: (_) => panel,
       );
     }
@@ -261,8 +262,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 context,
                 WarningEdges(
                   hazards: warningEdges(f?.alerts ?? [], now),
-                  child: Scaffold(
-                    backgroundColor: SkyPalette.at(s, f, now).background,
+                  child: ForecastScaffold(
+                    sky: SkyPalette.at(s, f, now),
                     body: SafeArea(
                       child: Center(
                         child: ConstrainedBox(
@@ -771,13 +772,12 @@ class _PlaceSheetState extends State<PlaceSheet> {
     }
 
     final media = MediaQuery.of(context);
-    final available = math.max(
-      0.0,
-      media.size.height -
-          math.max(media.viewInsets.bottom, media.padding.bottom) -
-          media.padding.top -
-          44,
-    );
+    final typingOnCover =
+        media.viewInsets.bottom > 0 && useCompactWeatherLayout(media.size);
+    // Some keyboards leave just enough space for a query. Prevent automatic
+    // caret scrolling into the results until the keyboard is dismissed.
+    final queryOnly =
+        typingOnCover && media.size.height - media.viewInsets.bottom < 120;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -785,22 +785,36 @@ class _PlaceSheetState extends State<PlaceSheet> {
         16,
         math.max(media.viewInsets.bottom, media.padding.bottom),
       ),
-      child: SizedBox(
-        height: math.min(520.0, available),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 520),
         child: ListView(
           key: const ValueKey('city-search-scroll'),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.only(bottom: 20),
+          padding:
+              queryOnly
+                  ? const EdgeInsets.only(top: 3)
+                  : const EdgeInsets.only(bottom: 20),
           children: [
             if (!widget.desktop)
-              const Text(
-                'Choose a city',
-                style: TextStyle(fontSize: 23, fontWeight: FontWeight.w600),
-              ),
+              // Keep the field at the same list index as the keyboard moves.
+              typingOnCover
+                  ? const SizedBox.shrink()
+                  : const Padding(
+                    padding: EdgeInsets.only(top: 16, bottom: 12),
+                    child: Text(
+                      'Choose a city',
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
             TextField(
               controller: input,
               onChanged: search,
               autofocus: widget.desktop,
+              scrollPadding:
+                  typingOnCover ? EdgeInsets.zero : const EdgeInsets.all(20),
               textInputAction: TextInputAction.search,
               onSubmitted: (_) {
                 final matches = [...recent, ...places];
@@ -809,6 +823,19 @@ class _PlaceSheetState extends State<PlaceSheet> {
                 }
               },
               decoration: InputDecoration(
+                isDense: typingOnCover,
+                contentPadding:
+                    typingOnCover
+                        ? const EdgeInsets.symmetric(vertical: 6)
+                        : null,
+                prefixIconConstraints:
+                    typingOnCover
+                        ? const BoxConstraints.tightFor(width: 44, height: 38)
+                        : null,
+                suffixIconConstraints:
+                    typingOnCover
+                        ? const BoxConstraints.tightFor(width: 40, height: 38)
+                        : null,
                 hintText: 'Search a city or postal code',
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(
@@ -827,63 +854,68 @@ class _PlaceSheetState extends State<PlaceSheet> {
                         : null,
               ),
             ),
-            const SizedBox(height: 10),
-            _LocationChoice(
-              controller: widget.controller,
-              onSelected: () => Navigator.pop(context),
-            ),
-            const SizedBox(height: 10),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  error!,
-                  style: const TextStyle(color: muted, fontSize: 12),
-                ),
+            if (!queryOnly) ...[
+              const SizedBox(height: 10),
+              _LocationChoice(
+                controller: widget.controller,
+                onSelected: () => Navigator.pop(context),
               ),
-            if (places.isEmpty && recent.isEmpty && !searching && error == null)
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('No cities found. Try a nearby larger city.'),
-              ),
-            for (final (label, cities) in [
-              ('Recent cities', recent),
-              (
-                query.length < 2 ? 'Suggested cities' : 'Search results',
-                places,
-              ),
-            ])
-              if (cities.isNotEmpty) ...[
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: muted,
-                    fontWeight: FontWeight.w600,
+              const SizedBox(height: 10),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    error!,
+                    style: const TextStyle(color: muted, fontSize: 12),
                   ),
                 ),
-                for (final place in cities)
-                  ListTile(
-                    key: ValueKey('city-${place.id}'),
-                    selected: place.id == widget.controller.settings.place.id,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.location_city_outlined),
-                    title: Text(place.name),
-                    subtitle: Text(place.subtitle),
-                    trailing:
-                        place.id == widget.controller.settings.place.id
-                            ? const Icon(
-                              Icons.check_circle_outline,
-                              semanticLabel: 'Current city',
-                            )
-                            : const Icon(Icons.north_east, size: 18),
-                    onTap: () => choose(place),
+              if (places.isEmpty &&
+                  recent.isEmpty &&
+                  !searching &&
+                  error == null)
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No cities found. Try a nearby larger city.'),
+                ),
+              for (final (label, cities) in [
+                ('Recent cities', recent),
+                (
+                  query.length < 2 ? 'Suggested cities' : 'Search results',
+                  places,
+                ),
+              ])
+                if (cities.isNotEmpty) ...[
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: muted,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-              ],
-            const Text(
-              'City search by Open-Meteo / GeoNames',
-              style: TextStyle(fontSize: 10, color: muted),
-            ),
+                  for (final place in cities)
+                    ListTile(
+                      key: ValueKey('city-${place.id}'),
+                      selected: place.id == widget.controller.settings.place.id,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.location_city_outlined),
+                      title: Text(place.name),
+                      subtitle: Text(place.subtitle),
+                      trailing:
+                          place.id == widget.controller.settings.place.id
+                              ? const Icon(
+                                Icons.check_circle_outline,
+                                semanticLabel: 'Current city',
+                              )
+                              : const Icon(Icons.north_east, size: 18),
+                      onTap: () => choose(place),
+                    ),
+                ],
+              const Text(
+                'City search by Open-Meteo / GeoNames',
+                style: TextStyle(fontSize: 10, color: muted),
+              ),
+            ],
           ],
         ),
       ),

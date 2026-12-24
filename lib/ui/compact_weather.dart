@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'forecast_header.dart';
 import '../controller.dart';
 import '../models.dart';
@@ -54,113 +53,102 @@ class CompactWeatherView extends StatelessWidget {
       loading: controller.loading,
       dark: true,
     );
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: sky.deep,
-        systemNavigationBarIconBrightness: Brightness.light,
-      ),
-      child: Scaffold(
-        // The search sheet handles its keyboard. Keep the forecast behind it stable.
-        resizeToAvoidBottomInset: false,
-        backgroundColor: sky.deep,
-        // Honor all system-reported cutouts and navigation insets on either display.
-        body: SafeArea(
-          minimum: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 0, 0, 4),
-                child: ForecastHeader(
-                  controller: controller,
-                  now: now,
-                  onPlaces: onPlaces,
-                  onSettings: onSettings,
-                  compact: true,
-                ),
+    return ForecastScaffold(
+      sky: sky,
+      compact: true,
+      // Honor all system-reported cutouts and navigation insets on either display.
+      body: SafeArea(
+        minimum: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 0, 4),
+              child: ForecastHeader(
+                controller: controller,
+                now: now,
+                onPlaces: onPlaces,
+                onSettings: onSettings,
+                compact: true,
               ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: () => controller.refresh(force: true),
-                  color: ink,
-                  child: SingleChildScrollView(
-                    key: PageStorageKey('compact-weather-scroll-${s.place.id}'),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (alertFirst) alerts,
-                        if (f == null)
-                          _EmptyCompact(
-                            controller: controller,
-                            onPlaces: onPlaces,
-                          )
-                        else ...[
-                          SizedBox.shrink(key: readingAnchor),
-                          ForecastRefreshFeedback(
-                            key: ValueKey('card-current-${s.place.id}'),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => controller.refresh(force: true),
+                color: ink,
+                child: SingleChildScrollView(
+                  key: PageStorageKey('compact-weather-scroll-${s.place.id}'),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (alertFirst) alerts,
+                      if (f == null)
+                        _EmptyCompact(
+                          controller: controller,
+                          onPlaces: onPlaces,
+                        )
+                      else ...[
+                        SizedBox.shrink(key: readingAnchor),
+                        ForecastRefreshFeedback(
+                          key: ValueKey('card-current-${s.place.id}'),
+                          forecast: f,
+                          child: CurrentWeatherCard(
+                            selection: selection,
                             forecast: f,
-                            child: CurrentWeatherCard(
-                              selection: selection,
-                              forecast: f,
-                              settings: s,
-                              now: now,
-                              compact: true,
-                            ),
-                          ),
-                          if (!alertFirst) ...[
-                            const SizedBox(height: 8),
-                            alerts,
-                          ],
-                          SkyDetails(
                             settings: s,
+                            now: now,
+                            compact: true,
+                          ),
+                        ),
+                        if (!alertFirst) ...[const SizedBox(height: 8), alerts],
+                        SkyDetails(
+                          settings: s,
+                          forecast: f,
+                          now: now,
+                          dark: true,
+                        ),
+                        if (controller.error case final error?)
+                          _CompactNotice(error),
+                        if (f.notice != null) _CompactNotice(f.notice!),
+                        if (controller.backgroundError != null)
+                          _CompactNotice(controller.backgroundError!),
+                        const _CompactHeading('Hourly forecast'),
+                        if (hours.isEmpty)
+                          const _CompactNotice(
+                            'Your saved hourly forecast has ended. Refresh when you’re online.',
+                          )
+                        else
+                          ForecastExplorer(
+                            readingAnchor: readingAnchor,
+                            selection: selection,
+                            key: ValueKey('card-hours-${s.place.id}'),
                             forecast: f,
                             now: now,
-                            dark: true,
-                          ),
-                          if (controller.error case final error?)
-                            _CompactNotice(error),
-                          if (f.notice != null) _CompactNotice(f.notice!),
-                          if (controller.backgroundError != null)
-                            _CompactNotice(controller.backgroundError!),
-                          const _CompactHeading('Hourly forecast'),
-                          if (hours.isEmpty)
-                            const _CompactNotice(
-                              'Your saved hourly forecast has ended. Refresh when you’re online.',
-                            )
-                          else
-                            ForecastExplorer(
-                              readingAnchor: readingAnchor,
-                              selection: selection,
-                              key: ValueKey('card-hours-${s.place.id}'),
-                              forecast: f,
-                              now: now,
-                              settings: s,
-                              compact: true,
-                            ),
-                          const _CompactHeading('Daily forecast · High / Low'),
-                          DailyForecastList(
-                            key: ValueKey('forecast-days-${s.place.id}'),
-                            forecast: f,
                             settings: s,
                             compact: true,
-                            now: now,
                           ),
-                          if (f.source == WeatherSource.openMeteo)
-                            const Text(
-                              'Open-Meteo · CC BY 4.0',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: _soft, fontSize: 11),
-                            ),
-                        ],
+                        const _CompactHeading('Daily forecast · High / Low'),
+                        DailyForecastList(
+                          key: ValueKey('forecast-days-${s.place.id}'),
+                          forecast: f,
+                          settings: s,
+                          compact: true,
+                          now: now,
+                        ),
+                        if (f.source == WeatherSource.openMeteo)
+                          const Text(
+                            'Open-Meteo · CC BY 4.0',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: _soft, fontSize: 11),
+                          ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -362,6 +362,10 @@ void main() {
         expect(bounds.bottom, lessThanOrEqualTo(1066 / density - camera));
       }
 
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.light,
+      );
       aboveCamera(find.text('Next hour · 20% rain chance'));
       for (final button in [
         find.byTooltip('Refresh forecast'),
@@ -387,6 +391,10 @@ void main() {
           tester.view.padding = const FakeViewPadding(top: 100, bottom: 60);
       await tester.pumpAndSettle();
       expect(find.byType(CompactWeatherView), findsNothing);
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.dark,
+      );
       expect(find.text('40% rain chance'), findsOneWidget);
       await tester.tap(find.text('Now'));
       await tester.pumpAndSettle();
@@ -396,6 +404,40 @@ void main() {
       c.dispose();
     },
   );
+
+  testWidgets('cover keyboard leaves a visible line for city search', (
+    tester,
+  ) async {
+    viewport(tester, const Size(402, 406));
+    final c = compactController();
+    await tester.pumpWidget(DaybreakApp(controller: c));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toronto'));
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField);
+    await tester.tap(input);
+    await tester.pumpAndSettle();
+    // The Android 15 keyboard with suggestions left 44 dp below the status bar.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 338 * 2);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('V');
+    await tester.pumpAndSettle();
+    final field = tester.getRect(input);
+    expect(field.top, greaterThanOrEqualTo(24));
+    expect(field.bottom, lessThanOrEqualTo(68));
+    final text = tester.getRect(find.byType(EditableText));
+    expect(text.top, greaterThanOrEqualTo(24));
+    expect(text.bottom, lessThanOrEqualTo(68));
+    expect(text.height, greaterThan(12));
+    expect(tester.widget<TextField>(input).controller!.text, 'V');
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.text('Vancouver'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+  });
 
   testWidgets(
     'large text reflows the forecast and keeps search usable across a fold',

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../models.dart';
 import '../sky.dart';
@@ -39,6 +40,40 @@ class SkyPalette {
       Color(0xffe9f5ff),
       Color(0xffb5dffa),
       Color(0xff205a85),
+    );
+  }
+}
+
+/// Update the system bars along with the sky when the phone opens or closes.
+class ForecastScaffold extends StatelessWidget {
+  const ForecastScaffold({
+    super.key,
+    required this.sky,
+    required this.body,
+    this.compact = false,
+  });
+
+  final SkyPalette sky;
+  final Widget body;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = compact ? sky.deep : sky.background;
+    final style =
+        compact ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: style.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: background,
+        systemNavigationBarIconBrightness: style.statusBarIconBrightness,
+      ),
+      child: Scaffold(
+        // The city sheet handles the keyboard independently of the forecast.
+        resizeToAvoidBottomInset: false,
+        backgroundColor: background,
+        body: body,
+      ),
     );
   }
 }
