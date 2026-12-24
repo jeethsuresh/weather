@@ -369,7 +369,6 @@ class WeatherActionButton extends StatelessWidget {
     enabled: onPressed != null,
     builder:
         (context, pose) => IconButton(
-          style: IconButton.styleFrom(minimumSize: const Size.square(48)),
           tooltip: tooltip,
           onPressed: onPressed,
           color: color,

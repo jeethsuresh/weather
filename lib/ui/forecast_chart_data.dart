@@ -29,7 +29,6 @@ DateTime? forecastDayDate(DayForecast day, Forecast forecast, Place place) {
   if (label == 'today' || label == 'tonight' || label.startsWith('this ')) {
     return base;
   }
-  if (label.startsWith('tomorrow')) return base.add(const Duration(days: 1));
   const weekdays = [
     'monday',
     'tuesday',
@@ -43,22 +42,6 @@ DateTime? forecastDayDate(DayForecast day, Forecast forecast, Place place) {
   return index < 0
       ? null
       : base.add(Duration(days: (index + 1 - base.weekday + 7) % 7));
-}
-
-List<DayForecast> upcomingForecastDays(
-  Forecast forecast,
-  Place place,
-  DateTime now,
-) {
-  final local = place.local(now);
-  final today = DateTime.utc(local.year, local.month, local.day);
-  final fetched = place.local(forecast.fetchedAt);
-  return forecast.days.where((day) {
-    final date = forecastDayDate(day, forecast, place);
-    return date == null
-        ? sameCalendarDay(fetched, local)
-        : !date.isBefore(today);
-  }).toList();
 }
 
 String forecastDayHeading(DayForecast day, Forecast forecast, Place place) {

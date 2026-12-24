@@ -11,11 +11,6 @@ enum WeatherSource {
   const WeatherSource(this.label, this.description);
   final String label;
   final String description;
-  bool supports(Place place) => switch (this) {
-    canada => place.country == 'CA',
-    nws => place.country == 'US',
-    _ => true,
-  };
 }
 
 class Place {
@@ -86,29 +81,26 @@ class Settings {
     this.source = WeatherSource.auto,
     this.fahrenheit = false,
     this.hourly = true,
-    this.recentPlaces = const [],
-    this.citySources = const {},
+    this.savedCityPreferences = const {},
   });
   final Place place;
   final WeatherSource source;
   final bool fahrenheit, hourly;
-  final List<Place> recentPlaces;
-  final Map<String, WeatherSource> citySources;
+  // Keep 1.8–1.9 city data on disk when changing units or refresh settings.
+  // The original picker and source selector do not use these fields.
+  final Json savedCityPreferences;
   String get cacheKey => 'forecast.v1.${place.id}.${source.name}';
   Settings copyWith({
     Place? place,
     WeatherSource? source,
     bool? fahrenheit,
     bool? hourly,
-    List<Place>? recentPlaces,
-    Map<String, WeatherSource>? citySources,
   }) => Settings(
     place: place ?? this.place,
     source: source ?? this.source,
     fahrenheit: fahrenheit ?? this.fahrenheit,
     hourly: hourly ?? this.hourly,
-    recentPlaces: recentPlaces ?? this.recentPlaces,
-    citySources: citySources ?? this.citySources,
+    savedCityPreferences: savedCityPreferences,
   );
   String temperature(double? c) =>
       c == null ? '—' : '${(fahrenheit ? c * 9 / 5 + 32 : c).round()}°';
@@ -117,12 +109,11 @@ class Settings {
           ? '—'
           : '${(fahrenheit ? kmh / 1.609344 : kmh).round()} ${fahrenheit ? 'mph' : 'km/h'}';
   Json toJson() => {
+    ...savedCityPreferences,
     'place': place.toJson(),
     'source': source.name,
     'fahrenheit': fahrenheit,
     'hourly': hourly,
-    'recentPlaces': recentPlaces.map((place) => place.toJson()).toList(),
-    'citySources': citySources.map((id, source) => MapEntry(id, source.name)),
   };
   factory Settings.fromJson(Json j) => Settings(
     place: Place.fromJson(j['place']),
@@ -132,14 +123,9 @@ class Settings {
     ),
     fahrenheit: j['fahrenheit'] ?? false,
     hourly: j['hourly'] ?? true,
-    recentPlaces: [
-      for (final place in j['recentPlaces'] as List? ?? [])
-        Place.fromJson(place),
-    ],
-    citySources: {
-      for (final entry in (j['citySources'] as Map? ?? {}).entries)
-        if (WeatherSource.values.any((source) => source.name == entry.value))
-          entry.key as String: WeatherSource.values.byName(entry.value),
+    savedCityPreferences: {
+      for (final key in ['recentPlaces', 'citySources'])
+        if (j.containsKey(key)) key: j[key],
     },
   );
 }
@@ -158,7 +144,7 @@ class HourForecast {
   final String summary;
   final double? rain, wind, humidity;
   Json toJson() => {
-    'time': time.toUtc().toIso8601String(),
+    'time': time.toIso8601String(),
     'temperature': temperature,
     'summary': summary,
     'rain': rain,
@@ -217,47 +203,15 @@ class WeatherAlert {
     this.expires,
     this.type = '',
     this.colour = '',
-    this.severity = '',
-    this.url,
   });
   final String title, detail, type, colour;
-  final String severity;
-  final String? url;
   final DateTime? expires;
-  bool activeAt(DateTime now) => expires == null || expires!.isAfter(now);
-  String get hazard =>
-      const {
-            '',
-            'warning',
-            'watch',
-            'advisory',
-            'alert',
-            'statement',
-          }.contains(type.toLowerCase().trim())
-          ? title
-          : type;
-  String get severityLabel {
-    if (severity.isNotEmpty && severity.toLowerCase() != 'unknown') {
-      return severity;
-    }
-    if (colour.isNotEmpty) {
-      return '${colour[0].toUpperCase()}${colour.substring(1).toLowerCase()}';
-    }
-    final event = '$type $title'.toLowerCase();
-    for (final level in ['Warning', 'Watch', 'Advisory', 'Statement']) {
-      if (event.contains(level.toLowerCase())) return level;
-    }
-    return 'Severity not specified';
-  }
-
   Json toJson() => {
     'title': title,
     'detail': detail,
-    'expires': expires?.toUtc().toIso8601String(),
+    'expires': expires?.toIso8601String(),
     'type': type,
     'colour': colour,
-    'severity': severity,
-    'url': url,
   };
   factory WeatherAlert.fromJson(Json j) => WeatherAlert(
     j['title'],
@@ -265,8 +219,6 @@ class WeatherAlert {
     expires: DateTime.tryParse(j['expires'] ?? ''),
     type: j['type'] ?? '',
     colour: j['colour'] ?? '',
-    severity: j['severity'] ?? '',
-    url: j['url'],
   );
 }
 
@@ -287,10 +239,7 @@ class Forecast {
     this.alerts = const [],
     this.notice,
     this.station,
-    bool? officialAlertsAvailable,
-    bool? currentIsForecast,
-  }) : _officialAlertsAvailable = officialAlertsAvailable,
-       _currentIsForecast = currentIsForecast;
+  });
   final WeatherSource source;
   final DateTime fetchedAt, observedAt;
   final double temperature;
@@ -301,31 +250,9 @@ class Forecast {
   final List<WeatherAlert> alerts;
   final DateTime? sunrise, sunset;
   final String? notice, station;
-  final bool? _officialAlertsAvailable, _currentIsForecast;
-  bool get officialAlertsAvailable =>
-      _officialAlertsAvailable ??
-      ((source == WeatherSource.canada || source == WeatherSource.nws) &&
-          notice != 'Weather alerts could not be checked.');
-  bool get currentIsForecast =>
-      _currentIsForecast ??
-      (source == WeatherSource.nws ||
-          notice == 'Current conditions are an hourly forecast.');
-  bool savedForecastAt(DateTime now) =>
-      now.difference(fetchedAt) >= const Duration(hours: 2);
-  bool oldReadingAt(DateTime now) =>
-      now.difference(observedAt) >= const Duration(hours: 3);
-  bool staleAt(DateTime now) => savedForecastAt(now) || oldReadingAt(now);
-  List<WeatherAlert> activeAlerts(DateTime now) =>
-      alerts.where((alert) => alert.activeAt(now)).toList();
-  double? nextHourRain(DateTime now) =>
-      hours
-          .where(
-            (hour) =>
-                !hour.time.isBefore(now) &&
-                !hour.time.isAfter(now.add(const Duration(hours: 1))),
-          )
-          .firstOrNull
-          ?.rain;
+  bool staleAt(DateTime now) =>
+      now.difference(fetchedAt) > const Duration(hours: 2) ||
+      now.difference(observedAt) > const Duration(hours: 3);
   List<HourForecast> upcoming(DateTime now) =>
       hours
           .where(
@@ -335,8 +262,8 @@ class Forecast {
           .toList();
   Json toJson() => {
     'source': source.name,
-    'fetchedAt': fetchedAt.toUtc().toIso8601String(),
-    'observedAt': observedAt.toUtc().toIso8601String(),
+    'fetchedAt': fetchedAt.toIso8601String(),
+    'observedAt': observedAt.toIso8601String(),
     'temperature': temperature,
     'summary': summary,
     'feelsLike': feelsLike,
@@ -349,8 +276,6 @@ class Forecast {
     'sunset': sunset?.toIso8601String(),
     'notice': notice,
     'station': station,
-    'officialAlertsAvailable': officialAlertsAvailable,
-    'currentIsForecast': currentIsForecast,
   };
   factory Forecast.fromJson(Json j) => Forecast(
     source: WeatherSource.values.byName(j['source']),
@@ -371,8 +296,6 @@ class Forecast {
     sunset: DateTime.tryParse(j['sunset'] ?? ''),
     notice: j['notice'],
     station: j['station'],
-    officialAlertsAvailable: j['officialAlertsAvailable'],
-    currentIsForecast: j['currentIsForecast'],
   );
 }
 

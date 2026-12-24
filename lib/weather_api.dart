@@ -110,8 +110,7 @@ class WeatherApi {
     } catch (_) {
       return openMeteo(
         p,
-        notice:
-            '${p.country == 'CA' ? WeatherSource.canada.label : WeatherSource.nws.label} is unavailable. Automatic switched to Open-Meteo.',
+        notice: 'The national service is unavailable. Using Open-Meteo.',
       );
     }
     return openMeteo(p);
@@ -420,11 +419,10 @@ Forecast parseCanada(
       alerts.add(
         WeatherAlert(
           title,
-          _text(w['text']),
+          _text(w['text'], _text(w['url'])),
           expires: expires,
           type: _text(w['type']),
           colour: _text(w['alertColourLevel']),
-          url: _text(w['url']),
         ),
       );
     }
@@ -444,11 +442,13 @@ Forecast parseCanada(
     hours: hours,
     days: days.take(7).toList(),
     alerts: alerts,
-    officialAlertsAvailable: p['warnings'] is List,
-    currentIsForecast: _value(current['temperature']) == null,
     sunrise: _date(p['riseSet']?['sunrise']),
     sunset: _date(p['riseSet']?['sunset']),
     station: _text(p['name']),
+    notice:
+        _value(current['temperature']) == null
+            ? 'Current conditions are an hourly forecast.'
+            : null,
   );
 }
 
@@ -537,8 +537,6 @@ Forecast parseNws(
         [a['description'], a['instruction']].whereType<String>().join('\n\n'),
         expires: expires,
         type: a['event'] ?? '',
-        severity: _text(a['severity']),
-        url: _text(f['id'], _text(a['@id'])),
       ),
     );
   }
@@ -553,8 +551,10 @@ Forecast parseNws(
     hours: hours,
     days: days.take(7).toList(),
     alerts: alerts,
-    officialAlertsAvailable:
-        alertData['unavailable'] != true && alertData['features'] is List,
+    notice:
+        alertData['unavailable'] == true
+            ? 'Weather alerts could not be checked.'
+            : null,
   );
 }
 

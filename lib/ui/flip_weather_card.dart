@@ -12,19 +12,17 @@ class FlipWeatherCard extends StatefulWidget {
     required this.title,
     required this.front,
     required this.back,
-    required this.frontChart,
-    required this.backChart,
-    required this.footer,
-    required this.compact,
-    this.height = 0,
+    required this.height,
+    this.light = false,
+    this.paper = false,
     this.storageId,
     this.background,
     this.headerAction,
   });
   final String id, title;
-  final Widget front, back, frontChart, backChart, footer;
+  final Widget front, back;
   final double height;
-  final bool compact;
+  final bool light, paper;
   final String? storageId;
   final Color? background;
   final Widget? headerAction;
@@ -57,9 +55,8 @@ class _FlipWeatherCardState extends State<FlipWeatherCard>
     }
   }
 
-  void showFace(bool showBack) {
-    if (back == showBack) return;
-    setState(() => back = showBack);
+  void flip() {
+    setState(() => back = !back);
     PageStorage.maybeOf(
       context,
     )?.writeState(context, back, identifier: widget.storageId ?? widget.id);
@@ -79,47 +76,11 @@ class _FlipWeatherCardState extends State<FlipWeatherCard>
   @override
   bool get wantKeepAlive => true;
 
-  Widget faceButton(bool forBack, String label) => Semantics(
-    selected: back == forBack,
-    child: TextButton(
-      key: ValueKey('face-${forBack ? 'rain' : 'temperature'}'),
-      onPressed: () => showFace(forBack),
-      style: TextButton.styleFrom(
-        foregroundColor: back == forBack ? Colors.white : ink,
-        backgroundColor: back == forBack ? ink : Colors.transparent,
-        minimumSize: const Size.square(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      ),
-      child: Text(label, textAlign: TextAlign.center),
-    ),
-  );
-
-  Widget controls(BuildContext context) => LayoutBuilder(
-    builder: (context, bounds) {
-      final stacked =
-          bounds.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 13;
-      return Flex(
-        direction: stacked ? Axis.vertical : Axis.horizontal,
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment:
-            stacked ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
-        children: [
-          for (final button in [
-            faceButton(false, 'Temperature'),
-            faceButton(true, 'Rain & wind'),
-          ])
-            if (stacked) button else Expanded(child: button),
-        ],
-      );
-    },
-  );
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: widget.height),
+    return SizedBox(
+      height: widget.height,
       child: ElasticInteraction(
         depth: .035,
         tilt: .012,
@@ -130,8 +91,20 @@ class _FlipWeatherCardState extends State<FlipWeatherCard>
               builder: (context, _) {
                 final angle = animation.value * math.pi;
                 final showingBack = animation.value >= .5;
+                final foreground =
+                    widget.light || widget.paper
+                        ? ink
+                        : const Color(0xffe8f2fc);
                 final shape = RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
+                  side: BorderSide(
+                    color:
+                        widget.light
+                            ? Colors.transparent
+                            : widget.paper
+                            ? const Color(0xffd5e3ee)
+                            : const Color(0xff3c6080),
+                  ),
                 );
                 return Transform(
                   alignment: Alignment.center,
@@ -156,69 +129,83 @@ class _FlipWeatherCardState extends State<FlipWeatherCard>
                                 shape: shape,
                                 color:
                                     widget.background ??
-                                    const Color(0xffb5dffa),
+                                    (widget.light
+                                        ? const Color(0xffb5dffa)
+                                        : widget.paper
+                                        ? Colors.white
+                                        : const Color(0xff203e59)),
                               ),
                             ),
                             position: false,
                           ),
                         ),
                       ),
-                      Material(
-                        color: Colors.transparent,
-                        shape: shape,
-                        clipBehavior: Clip.antiAlias,
-                        child: Padding(
-                          padding:
-                              widget.compact
-                                  ? const EdgeInsets.fromLTRB(12, 9, 12, 9)
-                                  : const EdgeInsets.all(16),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
+                      Semantics(
+                        button: true,
+                        label:
+                            showingBack
+                                ? 'Show temperature forecast'
+                                : 'Show rain and wind',
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: shape,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            key: ValueKey('flip-${widget.id}'),
+                            onTap: flip,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      widget.title,
-                                      style: const TextStyle(
-                                        color: ink,
-                                        fontSize: 12,
-                                        height: 1.2,
-                                        letterSpacing: .6,
-                                        fontWeight: FontWeight.w700,
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          widget.title,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: foreground.withValues(
+                                              alpha: .8,
+                                            ),
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 1.2,
+                                          ),
+                                        ),
                                       ),
+                                      if (widget.headerAction != null)
+                                        widget.headerAction!,
+                                      ExcludeSemantics(
+                                        child: ElasticArt(
+                                          gain: 2,
+                                          child: Icon(
+                                            Icons.flip,
+                                            size: 16,
+                                            color: foreground.withValues(
+                                              alpha: .6,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Expanded(
+                                    child: KeyedSubtree(
+                                      key: ValueKey(
+                                        '${widget.id}-${showingBack ? 'back' : 'front'}',
+                                      ),
+                                      child:
+                                          showingBack
+                                              ? widget.back
+                                              : widget.front,
                                     ),
                                   ),
-                                  if (widget.headerAction != null)
-                                    widget.headerAction!,
                                 ],
                               ),
-                              KeyedSubtree(
-                                key: ValueKey(
-                                  '${widget.id}-${showingBack ? 'back' : 'front'}',
-                                ),
-                                child: showingBack ? widget.back : widget.front,
-                              ),
-                              const SizedBox(height: 4),
-                              controls(context),
-                              SizedBox(height: widget.compact ? 2 : 6),
-                              const Text(
-                                'Next 24 hours',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: ink,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              showingBack
-                                  ? widget.backChart
-                                  : widget.frontChart,
-                              SizedBox(height: widget.compact ? 4 : 8),
-                              widget.footer,
-                            ],
+                            ),
                           ),
                         ),
                       ),

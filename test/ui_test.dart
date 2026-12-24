@@ -75,7 +75,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('Weather settings'));
         await tester.pumpAndSettle();
-        expect(find.text('Weather source for Toronto'), findsOneWidget);
+        expect(find.text('Make it yours'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Fahrenheit'));
         await tester.pumpAndSettle();
@@ -83,11 +83,11 @@ void main() {
         await tester.tapAt(const Offset(12, 12));
         await tester.pumpAndSettle();
         await navigation.forward(tester);
-        expect(find.text('Weather source for Toronto'), findsOneWidget);
+        expect(find.text('Make it yours'), findsOneWidget);
         await navigation.back(tester);
         await tester.tap(find.text('Toronto'));
         await tester.pumpAndSettle();
-        expect(find.text('Choose a city'), findsOneWidget);
+        expect(find.text('Find your sky'), findsOneWidget);
         expect(find.text('Vancouver'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
