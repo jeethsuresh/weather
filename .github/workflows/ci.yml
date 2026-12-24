@@ -26,7 +26,7 @@ jobs:
         run: flutter --no-version-check test --reporter expanded
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: '17'
           cache: gradle
           cache-dependency-path: |
