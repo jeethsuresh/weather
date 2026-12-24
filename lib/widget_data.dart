@@ -67,10 +67,10 @@ Json widgetPayload(Settings settings, Forecast? forecast, DateTime now) {
             )
             .toList() ??
         [],
-    'officialAlertsAvailable': forecast?.officialAlertsAvailable ?? false,
     'alerts': [
-      for (final alert in forecast?.activeAlerts(now) ?? <WeatherAlert>[])
-        widgetAdvisory(alert),
+      for (final alert in forecast?.alerts ?? <WeatherAlert>[])
+        if (alert.expires == null || alert.expires!.isAfter(now))
+          widgetAdvisory(alert),
     ],
     'kind': forecast == null ? 'unknown' : conditionKind(forecast.summary),
   };

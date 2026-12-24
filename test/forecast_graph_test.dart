@@ -245,7 +245,7 @@ void main() {
       );
       final range = tester.widget<WeatherChart>(charts()).range!;
       expect(range.end.difference(range.start), const Duration(hours: 24));
-      await tester.tap(find.byKey(const ValueKey('face-rain')));
+      await tester.tap(find.textContaining('RIGHT NOW'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<WeatherChart>(charts()).kind,
@@ -273,11 +273,7 @@ void main() {
           home: Scaffold(
             body: Padding(
               padding: const EdgeInsets.all(24),
-              child: DailyForecastList(
-                forecast: f,
-                settings: const Settings(),
-                now: f.fetchedAt,
-              ),
+              child: DailyForecastList(forecast: f, settings: const Settings()),
             ),
           ),
         ),
@@ -335,7 +331,6 @@ void main() {
                     forecast: f,
                     settings: const Settings(fahrenheit: true),
                     compact: compact,
-                    now: f.fetchedAt,
                   ),
                 ),
               ),
@@ -567,7 +562,7 @@ void main() {
     await save('main-selected-hour');
     await tester.tap(find.text('Now'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('face-rain')));
+    await tester.tap(find.textContaining('RIGHT NOW'));
     await tester.pumpAndSettle();
     await save('main-graphs-back');
     await tester.ensureVisible(find.byType(DailyForecastList));

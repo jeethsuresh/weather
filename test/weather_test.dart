@@ -115,7 +115,7 @@ void main() {
       final f = parseCanada(j, now);
       expect(f.temperature, f.hours.first.temperature);
       expect(f.observedAt, f.hours.first.time);
-      expect(f.currentIsForecast, isTrue);
+      expect(f.notice, contains('hourly forecast'));
     },
   );
 
@@ -234,7 +234,7 @@ void main() {
       final api = WeatherApi(http, store, clock: () => now);
       final f = await api.fetch(const Settings());
       expect(f.source, WeatherSource.openMeteo);
-      expect(f.notice, contains('Environment Canada is unavailable'));
+      expect(f.notice, contains('national service is unavailable'));
       expect(http.calls.last.host, 'api.open-meteo.com');
       expect(
         http.calls.every((u) => !u.queryParameters.containsKey('apikey')),
@@ -349,6 +349,23 @@ void main() {
       expect(http.calls.length, 1);
       await repo.refresh(s, force: true);
       expect(http.calls.length, 2);
+    },
+  );
+
+  test(
+    'changing units keeps existing city data without applying per-city sources',
+    () {
+      final saved = {
+        ...const Settings().toJson(),
+        'recentPlaces': [ny.toJson()],
+        'citySources': {ny.id: 'nws'},
+      };
+      final settings = Settings.fromJson(saved);
+      expect(settings.copyWith(place: ny).source, WeatherSource.auto);
+      expect(settings.copyWith(fahrenheit: true).toJson(), {
+        ...saved,
+        'fahrenheit': true,
+      });
     },
   );
 

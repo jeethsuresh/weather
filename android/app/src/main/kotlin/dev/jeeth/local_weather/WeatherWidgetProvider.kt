@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.os.Bundle
-import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
@@ -27,8 +26,18 @@ abstract class CachedWeatherWidget(
         val data = try { JSONObject(widgetData.getString("weather", "{}") ?: "{}") }
                    catch (_: Exception) { JSONObject() }
         val now = System.currentTimeMillis()
-        val status = WidgetWeatherStatus(data, now)
-        val stale = status.staleLabel != null
+        val fetchedAt = data.optLong("fetchedAt", 0)
+        val observedAt = data.optLong("observedAt", 0)
+        val minutes = ((now - fetchedAt) / 60000).coerceAtLeast(0)
+        val stale = fetchedAt > 0 && (minutes >= 120 ||
+            (observedAt > 0 && now - observedAt > 10800000))
+        val age = when {
+            fetchedAt == 0L -> "Tap to set up"
+            minutes < 1 -> "Updated now"
+            minutes < 60 -> "Updated ${minutes}m ago"
+            minutes < 1440 -> "${minutes / 60}h old"
+            else -> "${minutes / 1440}d old"
+        }
         val temperature = data.optString("temperature", "—")
         val summary = data.optString("summary", "Tap to set up")
         val hours = data.optJSONArray("hours")
@@ -48,11 +57,12 @@ abstract class CachedWeatherWidget(
         val low = TemperatureGraph.low(trend)
         val graph = if (details) TemperatureGraph.draw(trend, stale, data.optString("unit") == "F") else null
         val advisory = WidgetAdvisories.badge(data.optJSONArray("alerts"), now)
+        val graphTime = if (trend.size < 2) "No hourly data"
+                        else "${trend.first().label}–${trend.last().label}"
         val sky = WidgetSky.background(data, now, layout == R.layout.weather_widget_summary)
         val clearNight = WidgetSky.clearNight(data, now)
         val moon = if (clearNight) WidgetSky.moon(now, data.optDouble("latitude", 0.0) < 0) else null
         for (id in ids) {
-            val options = manager.getAppWidgetOptions(id)
             val views = RemoteViews(context.packageName, layout)
             views.setImageViewBitmap(R.id.sky_background, sky)
             views.setTextViewText(R.id.temperature, temperature)
@@ -65,52 +75,28 @@ abstract class CachedWeatherWidget(
             if (details) {
                 views.setTextViewText(R.id.sky_details, WidgetSky.times(data, now))
                 views.setContentDescription(R.id.sky_details, WidgetSky.times(data, now).replace("↑", "Sunrise").replace("↓", "Sunset"))
-                val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 180
-                views.setTextViewText(R.id.daily_high, if (wide) "High $high" else "↑$high")
-                views.setTextViewText(R.id.daily_low, if (wide) "Low $low" else "↓$low")
+                views.setTextViewText(R.id.daily_high, "High $high")
+                views.setTextViewText(R.id.daily_low, "Low $low")
                 views.setImageViewBitmap(R.id.temperature_graph, graph)
-                val showRange = if (trend.isEmpty()) View.GONE else View.VISIBLE
-                views.setViewVisibility(R.id.daily_high, showRange)
-                views.setViewVisibility(R.id.daily_low, showRange)
-                views.setTextViewText(R.id.graph_time, when {
-                    trend.isEmpty() -> "No hourly data"
-                    wide -> "Next 12h"
-                    else -> "12h"
-                })
+                views.setTextViewText(R.id.graph_time, graphTime)
                 views.setTextViewText(R.id.place, data.optString("place", "Daybreak"))
                 views.setTextViewText(R.id.wind, data.optString("wind", "—"))
                 views.setTextViewText(R.id.precipitation, rain)
-                views.setTextViewText(R.id.precipitation_label, rainLabel.replace(" · ", " "))
-                views.setTextViewText(R.id.updated, status.compactFreshness)
+                views.setTextViewText(R.id.precipitation_label, rainLabel)
+                views.setTextViewText(R.id.updated, if (stale) "Saved · $age" else age)
                 views.setTextColor(R.id.updated, Color.parseColor(if (stale) "#FFD29C" else "#BCD4E9"))
             }
-            if (!details) {
-                views.setViewVisibility(R.id.widget_freshness, if (stale) View.VISIBLE else View.GONE)
-                val tiny = layout == R.layout.weather_widget_temperature
-                // On a single short row keep the temperature and a legible stale
-                // label. Restore the icon/condition when space or fresh data returns.
-                val tight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) < 56
-                views.setViewVisibility(if (tiny) R.id.weather_icon else R.id.condition,
-                    if (stale && tight) View.GONE else View.VISIBLE)
-                val label = if (tiny) {
-                    status.staleLabel?.substringBefore(' ')
-                } else status.staleLabel
-                views.setTextViewText(R.id.widget_freshness, label.orEmpty())
-            }
             val description = buildString {
-                append("${data.optString("place", "Daybreak")}, ")
-                if (temperature != "—") append("${temperature.removeSuffix("°")} degrees ${data.optString("unit")}, ")
-                append("$summary. ")
+                append("${data.optString("place", "Daybreak")}, ${temperature.removeSuffix("°")} degrees ${data.optString("unit")}, $summary. ")
                 if (clearNight) append("${WidgetSky.phaseName(WidgetSky.phase(now))}, approximate moon phase. ")
                 append(WidgetSky.times(data, now).replace("↑", "Sunrise").replace("↓", "Sunset") + ". ")
-                append("${advisory?.description ?: status.alertAvailability}. ")
+                if (advisory != null) append("${advisory.description}. ")
                 if (details) {
-                    if (trend.isEmpty()) append("Hourly data unavailable. ")
-                    else append("Next 12 hours: high $high, low $low. ")
+                    append("Next 12 hours: high $high, low $low. ")
                     if (trend.size >= 2) append("Hourly temperature trend: ${trend.first().temperature} at ${trend.first().label} to ${trend.last().temperature} at ${trend.last().label}. ")
                 }
                 if (details) append("Wind ${data.optString("wind", "not reported")}. $rainLabel, $rain chance. ")
-                append("${status.freshness}. ")
+                append(if (stale) "Saved weather. $age. " else "$age. ")
                 append("${data.optString("source", "Daybreak")}. Tap to open Daybreak.")
             }
             views.setContentDescription(R.id.widget_root, description)
@@ -121,7 +107,7 @@ abstract class CachedWeatherWidget(
             views.setOnClickPendingIntent(R.id.widget_root, click)
             manager.updateAppWidget(id, if (details) WidgetAdvisories.render(
                 context, views, advisory, data.optString("place", "Daybreak"),
-                options, hasGraph = trend.size >= 2,
+                manager.getAppWidgetOptions(id),
             ) else views)
         }
     }

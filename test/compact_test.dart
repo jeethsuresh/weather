@@ -143,7 +143,7 @@ void main() {
         expect(find.byType(CompactWeatherView), findsOneWidget);
         expect(find.text('16°'), findsWidgets);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.byKey(const ValueKey('face-rain')));
+        await tester.tap(find.byKey(const ValueKey('flip-current')));
         await tester.pumpAndSettle();
         expect(find.text('Humidity'), findsOneWidget);
         expect(find.text('21 km/h'), findsOneWidget);
@@ -162,12 +162,9 @@ void main() {
         );
         final list = find.descendant(
           of: strip,
-          matching: find.byType(SingleChildScrollView),
+          matching: find.byType(ListView),
         );
-        expect(
-          tester.widget<SingleChildScrollView>(list).scrollDirection,
-          Axis.horizontal,
-        );
+        expect(tester.widget<ListView>(list).scrollDirection, Axis.horizontal);
         await tester.drag(list, const Offset(-600, 0));
         await tester.pumpAndSettle();
         expect(
@@ -200,7 +197,7 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('face-rain')),
+          find.byKey(const ValueKey('flip-current')),
           -100,
           scrollable: find.byType(Scrollable).first,
         );
@@ -215,15 +212,15 @@ void main() {
     );
   }
   testWidgets(
-    'cover puts temperature, rain chance and face controls above the camera inset',
+    'current card fits completely above simulated Razr camera/navigation inset',
     (tester) async {
       viewport(tester, const Size(402, 406), cutout: 80);
       final c = compactController();
       await tester.pumpWidget(DaybreakApp(controller: c));
       await tester.pumpAndSettle();
-      final rain = tester.getRect(find.text('Next hour · 20% rain chance'));
-      expect(rain.top, greaterThanOrEqualTo(24));
-      expect(rain.bottom, lessThanOrEqualTo(326));
+      final card = tester.getRect(find.byKey(const ValueKey('flip-current')));
+      expect(card.top, greaterThanOrEqualTo(24));
+      expect(card.bottom, lessThanOrEqualTo(326));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       c.dispose();
@@ -238,12 +235,12 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpWidget(DaybreakApp(controller: c));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('face-rain')));
+      await tester.tap(find.byKey(const ValueKey('flip-current')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('Weather settings'));
       await tester.pumpAndSettle();
-      expect(find.byType(SettingsSheet), findsOneWidget);
+      expect(find.text('Make it yours'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
@@ -294,7 +291,7 @@ void main() {
       );
       await tester.pumpWidget(DaybreakApp(controller: c));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('face-rain')));
+      await tester.tap(find.byKey(const ValueKey('flip-current')));
       await tester.pump();
       expect(find.text('Humidity'), findsOneWidget);
       expect(find.text('Mainly sunny'), findsNothing);
@@ -336,150 +333,6 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Razr 2025 selects an hour above the camera and keeps it when opened',
-    (tester) async {
-      const density = 420 / 160;
-      const camera = 84.0;
-      const status = 24.0;
-      tester.view.devicePixelRatio = density;
-      tester.view.physicalSize = const Size(1056, 1066);
-      tester.view.viewPadding =
-          tester.view.padding = const FakeViewPadding(
-            top: status * density,
-            bottom: camera * density,
-          );
-      addTearDown(tester.view.resetPadding);
-      addTearDown(tester.view.resetViewPadding);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final c = compactController();
-      await tester.pumpWidget(DaybreakApp(controller: c));
-      await tester.pumpAndSettle();
-      void aboveCamera(Finder finder) {
-        final bounds = tester.getRect(finder);
-        expect(bounds.top, greaterThanOrEqualTo(status));
-        expect(bounds.bottom, lessThanOrEqualTo(1066 / density - camera));
-      }
-
-      expect(
-        SystemChrome.latestStyle?.statusBarIconBrightness,
-        Brightness.light,
-      );
-      final bars = SystemChrome.latestStyle!;
-      expect(bars.systemNavigationBarIconBrightness, Brightness.dark);
-      expect(bars.systemNavigationBarContrastEnforced, isTrue);
-      expect(
-        bars.systemNavigationBarColor!.computeLuminance(),
-        greaterThan(.5),
-      );
-      aboveCamera(find.text('Next hour · 20% rain chance'));
-      for (final button in [
-        find.byTooltip('Refresh forecast'),
-        find.byTooltip('Weather settings'),
-        find.byKey(const ValueKey('face-rain')),
-        find.byKey(const ValueKey('face-temperature')),
-      ]) {
-        aboveCamera(button);
-        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
-      }
-      final hour = c.forecast!.hours[2];
-      final cell = find.byKey(
-        ValueKey('hour-pip-${hour.time.toIso8601String()}'),
-      );
-      await tester.ensureVisible(cell);
-      await tester.pumpAndSettle();
-      await tester.tap(cell);
-      await tester.pumpAndSettle();
-      aboveCamera(find.text('Now'));
-      aboveCamera(find.text('40% rain chance'));
-      tester.view.physicalSize = const Size(1080, 2640);
-      tester.view.viewPadding =
-          tester.view.padding = const FakeViewPadding(top: 100, bottom: 60);
-      await tester.pumpAndSettle();
-      expect(find.byType(CompactWeatherView), findsNothing);
-      expect(
-        SystemChrome.latestStyle?.statusBarIconBrightness,
-        Brightness.dark,
-      );
-      expect(find.text('40% rain chance'), findsOneWidget);
-      await tester.tap(find.text('Now'));
-      await tester.pumpAndSettle();
-      expect(find.text('Next hour · 20% rain chance'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-      c.dispose();
-    },
-  );
-
-  testWidgets('cover keyboard leaves a visible line for city search', (
-    tester,
-  ) async {
-    viewport(tester, const Size(402, 406));
-    final c = compactController();
-    await tester.pumpWidget(DaybreakApp(controller: c));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Toronto'));
-    await tester.pumpAndSettle();
-    final input = find.byType(TextField);
-    await tester.tap(input);
-    await tester.pumpAndSettle();
-    // The Android 15 keyboard with suggestions left 44 dp below the status bar.
-    tester.view.viewInsets = const FakeViewPadding(bottom: 338 * 2);
-    addTearDown(tester.view.resetViewInsets);
-    await tester.pumpAndSettle();
-    tester.testTextInput.enterText('V');
-    await tester.pumpAndSettle();
-    final field = tester.getRect(input);
-    expect(field.top, greaterThanOrEqualTo(24));
-    expect(field.bottom, lessThanOrEqualTo(68));
-    final text = tester.getRect(find.byType(EditableText));
-    expect(text.top, greaterThanOrEqualTo(24));
-    expect(text.bottom, lessThanOrEqualTo(68));
-    expect(text.height, greaterThan(12));
-    expect(tester.widget<TextField>(input).controller!.text, 'V');
-    tester.view.resetViewInsets();
-    await tester.pumpAndSettle();
-    expect(find.text('Vancouver'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    c.dispose();
-  });
-
-  testWidgets(
-    'large text reflows the forecast and keeps search usable across a fold',
-    (tester) async {
-      viewport(tester, const Size(320, 320), cutout: 72);
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final c = compactController();
-      await tester.pumpWidget(DaybreakApp(controller: c));
-      await tester.pumpAndSettle();
-      final rain = find.byKey(const ValueKey('face-rain'));
-      await tester.ensureVisible(rain);
-      await tester.pumpAndSettle();
-      await tester.tap(rain);
-      await tester.pumpAndSettle();
-      expect(find.text('Humidity'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Toronto'));
-      await tester.pumpAndSettle();
-      final input = find.byType(TextField);
-      await tester.ensureVisible(input);
-      await tester.enterText(input, 'V');
-      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
-      addTearDown(tester.view.resetViewInsets);
-      await tester.pumpAndSettle();
-      tester.view.physicalSize = const Size(822, 2012);
-      await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(input).controller!.text, 'V');
-      expect(find.byType(PlaceSheet), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-      c.dispose();
-    },
-  );
-
   testWidgets('cover-card previews', (tester) async {
     viewport(tester, const Size(402, 406), cutout: 48);
     final c = compactController();
@@ -502,7 +355,7 @@ void main() {
     }
 
     await save('cover-front');
-    await tester.tap(find.byKey(const ValueKey('face-rain')));
+    await tester.tap(find.byKey(const ValueKey('flip-current')));
     await tester.pumpAndSettle();
     await save('cover-back');
     await tester.scrollUntilVisible(

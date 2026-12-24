@@ -43,12 +43,9 @@ class WeatherRepository {
     final fresh = await api.fetch(s);
     // A location/source-specific key prevents a background task from replacing a
     // different place's forecast while the user changes cities in the foreground.
-    await saveForecast(s, fresh);
+    await store.write(s.cacheKey, jsonEncode(fresh.toJson()));
     return fresh;
   }
-
-  Future<void> saveForecast(Settings settings, Forecast forecast) =>
-      store.write(settings.cacheKey, jsonEncode(forecast.toJson()));
 
   void close() => api.http.close();
 }

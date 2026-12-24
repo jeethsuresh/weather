@@ -65,18 +65,14 @@ private struct WeatherView: View {
     private var content: some View {
         Group {
             if let snapshot = entry.snapshot, snapshot.fetched != nil {
-                Group {
-                    switch family {
-                    case .systemLarge:
-                        details(snapshot)
-                    case .systemMedium:
-                        summary(snapshot)
-                    default:
-                        temperatureOnly(snapshot)
-                    }
+                switch family {
+                case .systemLarge:
+                    details(snapshot)
+                case .systemMedium:
+                    summary(snapshot)
+                default:
+                    temperatureOnly(snapshot)
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityValue("\(snapshot.freshness(at: entry.date)). \(snapshot.alertStatus(at: entry.date)).")
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Image(systemName: "cloud.sun").font(.title2)
@@ -121,7 +117,7 @@ private struct WeatherView: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(snapshot.staleLabel(at: entry.date) != nil ? warm : .white)
+            .foregroundStyle(snapshot.stale(at: entry.date) ? warm : .white)
             .accessibilityLabel("\(snapshot.temperature) \(snapshot.unit)")
     }
 
@@ -139,7 +135,6 @@ private struct WeatherView: View {
             Spacer(minLength: 0)
             icon(snapshot, size: 25)
             temperature(snapshot, size: 39)
-            staleBadge(snapshot)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -151,7 +146,6 @@ private struct WeatherView: View {
                 temperature(snapshot, size: 42)
                 Text(snapshot.summary).font(.subheadline).lineLimit(2)
                     .foregroundStyle(secondary)
-                staleBadge(snapshot)
             }
             Spacer(minLength: 10)
             icon(snapshot, size: 43).accessibilityHidden(true)
@@ -165,7 +159,7 @@ private struct WeatherView: View {
         let alerts = snapshot.advisories(at: entry.date)
         let high = hours.max { $0.temperature < $1.temperature }?.temperatureText ?? "—"
         let low = hours.min { $0.temperature < $1.temperature }?.temperatureText ?? "—"
-        let stale = snapshot.staleLabel(at: entry.date) != nil
+        let stale = snapshot.stale(at: entry.date)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 Text(snapshot.place).font(.headline).lineLimit(2).layoutPriority(1)
@@ -209,23 +203,19 @@ private struct WeatherView: View {
                 metric("Wind", snapshot.wind)
                 metric(precip.map { "Precip · \($0.time)" } ?? "Precip · next hr", precip?.rain ?? "—")
             }
-            Text(snapshot.freshness(at: entry.date))
+            if let fetched = snapshot.fetched {
+                let elapsed = Text(fetched, style: .relative)
+                Group {
+                    if stale {
+                        Text("Saved · \(elapsed) ago")
+                    } else {
+                        Text("Updated \(elapsed) ago")
+                    }
+                }
                 .font(.caption2).foregroundStyle(stale ? warm : secondary).lineLimit(1)
-                .accessibilityHidden(true)
-
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    @ViewBuilder
-    private func staleBadge(_ snapshot: WeatherSnapshot) -> some View {
-        if let status = snapshot.staleLabel(at: entry.date) {
-            Label(status, systemImage: "clock")
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(warm)
-                .accessibilityHidden(true)
-        }
     }
 
     private func advisory(_ alert: WeatherSnapshot.Alert, alerts: [WeatherSnapshot.Alert]) -> some View {
@@ -236,7 +226,7 @@ private struct WeatherView: View {
             .lineLimit(1)
             .padding(.horizontal, 7).padding(.vertical, 4)
             .background(color.opacity(0.35), in: Capsule())
-            .accessibilityHidden(true)
+            .accessibilityLabel(alerts.map(\.title).joined(separator: "; "))
     }
 
     private func sunLine(_ snapshot: WeatherSnapshot) -> String? {

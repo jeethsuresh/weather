@@ -1,11 +1,9 @@
 {
   "schemaVersion": 1,
-  "version": "1.9.0",
-  "versionCode": 19,
+  "version": "1.9.1",
+  "versionCode": 20,
   "changes": [
-    "See the temperature, conditions and next-hour rain chance together on the cover screen and the full display.",
-    "Tap an hour to bring its forecast into view. Keep your selected hour and chart when you open or close your phone.",
-    "Read the forecast with larger text and search for a city on short screens.",
-    "Home screen widgets keep the temperature and stale forecast labels visible in small spaces. Taller 2×2 widgets also show wind, precipitation and sun times."
+    "Restored the Daybreak 1.7.1 forecast, cover screen, city picker, settings and home-screen widgets.",
+    "Dragging across the temperature or rain graph no longer changes the selected hour. Tap the graph or choose an hour below it."
   ]
 }
