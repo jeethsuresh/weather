@@ -32,26 +32,27 @@
 
             <TextView
                 android:id="@+id/place"
-                style="@style/WidgetColumn"
+                style="@style/WidgetLineBase"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:autoSizeTextType="none"
                 android:fontFamily="sans-serif-medium"
-                android:text="Daybreak" />
+                android:text="@string/widget_preview_app" />
 
             <TextView
                 android:id="@+id/advisory_pill"
-                style="@style/WidgetLine"
+                style="@style/WidgetLineBase"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:paddingStart="5dp"
                 android:paddingEnd="5dp"
-                android:autoSizeTextType="none"
                 android:textColor="#183C5B"
                 android:fontFamily="sans-serif-medium"
                 android:visibility="gone" />
 
             <ImageView
+                android:contentDescription="@null"
                 android:id="@+id/advisory_dot"
                 android:layout_width="8dp"
                 android:layout_height="8dp"
@@ -69,12 +70,14 @@
             <TextView
                 android:id="@+id/temperature"
                 style="@style/WidgetTemperature"
+                android:layout_weight="1"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:gravity="start|center_vertical"
-                android:text="16°" />
+                android:text="@string/widget_preview_temperature" />
 
             <ImageView
+                android:contentDescription="@null"
                 android:id="@+id/weather_icon"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
@@ -86,9 +89,10 @@
         <TextView
             android:id="@+id/condition"
             style="@style/WidgetLine"
-            android:text="Partly cloudy" />
+            android:text="@string/widget_preview_condition" />
 
         <ImageView
+            android:contentDescription="@null"
             android:id="@+id/temperature_graph"
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -105,21 +109,22 @@
             <TextView
                 android:id="@+id/daily_high"
                 style="@style/WidgetColumn"
-                android:text="↑17°" />
+                android:text="@string/widget_preview_high" />
             <TextView
                 android:id="@+id/graph_time"
                 style="@style/WidgetColumn"
                 android:gravity="center"
-                android:text="12h" />
+                android:text="@string/widget_preview_period" />
             <TextView
                 android:id="@+id/daily_low"
                 style="@style/WidgetColumn"
                 android:gravity="end|center_vertical"
-                android:text="↓5°" />
+                android:text="@string/widget_preview_low" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/widget_metrics"
+            android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -132,12 +137,12 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView style="@style/WidgetLine" android:text="Wind" />
+                <TextView style="@style/WidgetLine" android:text="@string/widget_preview_wind_label" />
                 <TextView
                     android:id="@+id/wind"
                     style="@style/WidgetLine"
                     android:fontFamily="sans-serif-medium"
-                    android:text="12 km/h" />
+                    android:text="@string/widget_preview_wind" />
             </LinearLayout>
 
             <LinearLayout
@@ -150,26 +155,26 @@
                     android:id="@+id/precipitation_label"
                     style="@style/WidgetLine"
                     android:gravity="end|center_vertical"
-                    android:text="Rain 3pm" />
+                    android:text="@string/widget_preview_rain_label" />
                 <TextView
                     android:id="@+id/precipitation"
                     style="@style/WidgetLine"
                     android:gravity="end|center_vertical"
                     android:fontFamily="sans-serif-medium"
-                    android:text="20%" />
+                    android:text="@string/widget_preview_rain" />
             </LinearLayout>
         </LinearLayout>
 
         <TextView
             android:id="@+id/sky_details"
             style="@style/WidgetLine"
-            android:text="↑ 7:00am  ↓ 6:00pm"
+            android:text="@string/widget_preview_solar"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/updated"
             style="@style/WidgetLine"
             android:textColor="#D5E9FA"
-            android:text="Fetched just now" />
+            android:text="@string/widget_preview_updated" />
     </LinearLayout>
 </FrameLayout>

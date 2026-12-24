@@ -1,7 +1,7 @@
 <resources>
     <!-- Fixed launcher cells vary by host. Fit text to each row, with a
          readable default on Android 7 where TextView lacks auto-sizing. -->
-    <style name="WidgetLine">
+    <style name="WidgetLineBase">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">15dp</item>
         <item name="android:gravity">center_vertical</item>
@@ -10,21 +10,15 @@
         <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:autoSizeTextType">uniform</item>
-        <item name="android:autoSizeMinTextSize">10dp</item>
-        <item name="android:autoSizeMaxTextSize">13sp</item>
-        <item name="android:autoSizeStepGranularity">1dp</item>
     </style>
-    <style name="WidgetTemperature" parent="WidgetLine">
-        <item name="android:layout_height">0dp</item>
-        <item name="android:layout_weight">1</item>
+    <style name="WidgetLine" parent="WidgetLineBase" />
+    <style name="WidgetTemperatureBase" parent="WidgetLine">
         <item name="android:gravity">center</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">#FFFFFF</item>
         <item name="android:textSize">16sp</item>
-        <item name="android:autoSizeMinTextSize">12dp</item>
-        <item name="android:autoSizeMaxTextSize">40sp</item>
     </style>
+    <style name="WidgetTemperature" parent="WidgetTemperatureBase" />
     <style name="WidgetStale" parent="WidgetLine">
         <item name="android:gravity">center</item>
         <item name="android:textSize">10sp</item>
