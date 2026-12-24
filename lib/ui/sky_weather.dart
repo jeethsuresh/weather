@@ -65,8 +65,11 @@ class ForecastScaffold extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: style.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: background,
-        systemNavigationBarIconBrightness: style.statusBarIconBrightness,
+        // Android draws the three navigation buttons on their own surface.
+        // Give them the light sky even on the dark cover forecast.
+        systemNavigationBarColor: sky.background,
+        systemNavigationBarContrastEnforced: true,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
         // The city sheet handles the keyboard independently of the forecast.

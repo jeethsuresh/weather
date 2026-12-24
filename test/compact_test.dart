@@ -366,6 +366,13 @@ void main() {
         SystemChrome.latestStyle?.statusBarIconBrightness,
         Brightness.light,
       );
+      final bars = SystemChrome.latestStyle!;
+      expect(bars.systemNavigationBarIconBrightness, Brightness.dark);
+      expect(bars.systemNavigationBarContrastEnforced, isTrue);
+      expect(
+        bars.systemNavigationBarColor!.computeLuminance(),
+        greaterThan(.5),
+      );
       aboveCamera(find.text('Next hour · 20% rain chance'));
       for (final button in [
         find.byTooltip('Refresh forecast'),
