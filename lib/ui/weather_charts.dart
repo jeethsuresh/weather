@@ -19,7 +19,6 @@ class WeatherChart extends StatelessWidget {
     this.high,
     this.range,
     this.selectedTime,
-    this.onSelected,
   });
   final List<HourForecast> hours;
   final Settings settings;
@@ -28,7 +27,6 @@ class WeatherChart extends StatelessWidget {
   final double? low, high;
   final ForecastChartRange? range;
   final DateTime? selectedTime;
-  final ValueChanged<HourForecast>? onSelected;
   @override
   Widget build(BuildContext context) {
     final precipitation = kind == WeatherChartKind.precipitation;
@@ -55,7 +53,7 @@ class WeatherChart extends StatelessWidget {
         precipitation
             ? 'Hourly precipitation chance, from ${min.round()} to ${max.round()} percent. Missing hours are gaps.'
             : 'Hourly temperature, from ${settings.temperature(min)} to ${settings.temperature(max)} ${settings.fahrenheit ? 'Fahrenheit' : 'Celsius'}. Missing hours are gaps.';
-    final chart = Semantics(
+    return Semantics(
       label: label,
       image: true,
       child: ExcludeSemantics(
@@ -74,44 +72,6 @@ class WeatherChart extends StatelessWidget {
           size: Size.infinite,
         ),
       ),
-    );
-    if (onSelected == null) return chart;
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        void select(double x) {
-          final start = range?.start ?? hours.first.time;
-          final end = range?.end ?? hours.last.time;
-          final textScale = MediaQuery.textScalerOf(
-            context,
-          ).scale(1).clamp(1, 1.5);
-          final left = precipitation ? 29.0 * textScale : 3.0;
-          final fraction = ((x - left) /
-                  math.max(1, bounds.maxWidth - left - 4))
-              .clamp(0.0, 1.0);
-          final requested = start.add(
-            Duration(
-              milliseconds:
-                  ((end.millisecondsSinceEpoch - start.millisecondsSinceEpoch) *
-                          fraction)
-                      .round(),
-            ),
-          );
-          final nearest = hours.reduce(
-            (a, b) =>
-                a.time.difference(requested).abs() <=
-                        b.time.difference(requested).abs()
-                    ? a
-                    : b,
-          );
-          onSelected!(nearest);
-        }
-
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => select(d.localPosition.dx),
-          child: chart,
-        );
-      },
     );
   }
 }
@@ -363,10 +323,8 @@ class TemperatureRangeChart extends StatelessWidget {
     this.dark = false,
     this.range,
     this.selectedTime,
-    this.onSelected,
   });
   final DateTime? selectedTime;
-  final ValueChanged<HourForecast>? onSelected;
   final List<HourForecast> hours;
   final Settings settings;
   final bool dark;
@@ -421,7 +379,6 @@ class TemperatureRangeChart extends StatelessWidget {
           child: WeatherChart(
             key: const ValueKey('hero-temperature-chart'),
             selectedTime: selectedTime,
-            onSelected: onSelected,
             hours: hours,
             settings: settings,
             kind: WeatherChartKind.temperature,

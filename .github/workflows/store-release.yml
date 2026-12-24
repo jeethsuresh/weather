@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: '17'
           cache: gradle
       - name: Install the pinned Flutter SDK

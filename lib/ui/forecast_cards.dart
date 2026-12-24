@@ -60,12 +60,14 @@ class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
       builder: (context, _) {
         final selected = controller.selected(identity, hours);
         final time = selected?.time ?? now;
-        void choose(HourForecast hour) => controller.choose(identity, hour);
         void step(int delta) {
           if (hours.isEmpty) return;
           final index =
               selected == null ? (delta > 0 ? -1 : 0) : hours.indexOf(selected);
-          choose(hours[(index + delta).clamp(0, hours.length - 1)]);
+          controller.choose(
+            identity,
+            hours[(index + delta).clamp(0, hours.length - 1)],
+          );
         }
 
         return FocusableActionDetector(
@@ -118,14 +120,12 @@ class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
               now: time,
               selected: selected,
               signal: controller.signal,
-              onSelected: choose,
             ),
             back: _PrecipitationBack(
               hours: hours,
               range: range,
               settings: settings,
               selectedTime: selected?.time,
-              onSelected: choose,
               probabilityValue:
                   selected == null ? hours.firstOrNull?.rain : selected.rain,
               metrics: [
@@ -372,11 +372,9 @@ class _CurrentFront extends StatelessWidget {
     required this.now,
     this.selected,
     required this.signal,
-    required this.onSelected,
   });
   final HourForecast? selected;
   final int signal;
-  final ValueChanged<HourForecast> onSelected;
   final Forecast forecast;
   final Settings settings;
   final List<HourForecast> hours;
@@ -473,7 +471,6 @@ class _CurrentFront extends StatelessWidget {
           height: (compact ? 44 : 76) * scale,
           child: TemperatureRangeChart(
             selectedTime: selected?.time,
-            onSelected: onSelected,
             hours: hours,
             range: range,
             settings: settings,
@@ -497,10 +494,8 @@ class _PrecipitationBack extends StatelessWidget {
     this.range,
     this.probabilityValue,
     this.selectedTime,
-    this.onSelected,
   });
   final DateTime? selectedTime;
-  final ValueChanged<HourForecast>? onSelected;
   final List<HourForecast> hours;
   final ForecastChartRange? range;
   final Settings settings;
@@ -546,7 +541,6 @@ class _PrecipitationBack extends StatelessWidget {
           child: WeatherChart(
             key: const ValueKey('precipitation-graph'),
             selectedTime: selectedTime,
-            onSelected: onSelected,
             hours: hours,
             range: range,
             settings: settings,
