@@ -350,14 +350,7 @@ class TemperatureRangeChart extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: fg.withValues(alpha: .65),
-                fontSize: 9,
-                height: 1.1,
-              ),
-            ),
+            Text(label, style: TextStyle(color: fg, fontSize: 12, height: 1.1)),
             Text(
               settings.temperature(value),
               style: TextStyle(

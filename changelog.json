@@ -1,8 +1,11 @@
 {
   "schemaVersion": 1,
-  "version": "1.8.1",
-  "versionCode": 18,
+  "version": "1.9.0",
+  "versionCode": 19,
   "changes": [
-    "See the app version and release date in Settings."
+    "See the temperature, conditions and next-hour rain chance together on the cover screen and the full display.",
+    "Tap an hour to bring its forecast into view. Keep your selected hour and chart when you open or close your phone.",
+    "Read the forecast with larger text and search for a city on short screens.",
+    "Home screen widgets keep the temperature and stale forecast labels visible in small spaces. Taller 2×2 widgets also show wind, precipitation and sun times."
   ]
 }

@@ -61,20 +61,38 @@ internal object WidgetAdvisories {
                options: Bundle): RemoteViews {
         val minimum = if (badge == null || badge.label.isEmpty()) Float.POSITIVE_INFINITY
             else pillWidth(context, badge, place)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && minimum.isFinite()) {
-            // The launcher picks for its actual size, including rotation/foldable changes.
-            return RemoteViews(mapOf(
-                SizeF(0f, 0f) to renderWidth(views.clone(), badge, 0f, minimum),
-                SizeF(minimum, 0f) to renderWidth(views.clone(), badge, minimum, minimum),
-            ))
+        // Measure the alert and the body independently. A tall, narrow cell may
+        // have room for wind and precipitation but only a dot beside the city.
+        val extra = 14f * (context.resources.configuration.fontScale - 1f).coerceAtLeast(0f)
+        val metricsHeight = 144f + extra
+        val solarHeight = metricsHeight + 18f
+        fun layout(width: Float, height: Float): RemoteViews {
+            val result = renderWidth(views.clone(), badge, width, minimum)
+            result.setViewVisibility(R.id.widget_metrics, if (height >= metricsHeight) View.VISIBLE else View.GONE)
+            result.setViewVisibility(R.id.sky_details, if (height >= solarHeight) View.VISIBLE else View.GONE)
+            return result
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && minimum.isFinite()) {
-            val portrait = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
-            val landscape = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat()
-            return RemoteViews(renderWidth(views.clone(), badge, landscape, minimum),
-                renderWidth(views.clone(), badge, portrait, minimum))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Supply a grid of breakpoints so the host can switch on rotation
+            // or folding without waiting for the next weather refresh.
+            val widths = if (minimum.isFinite()) listOf(1f, minimum) else listOf(1f)
+            return RemoteViews(buildMap {
+                for (width in widths) {
+                    for (height in listOf(1f, metricsHeight, solarHeight)) {
+                        put(SizeF(width, height), layout(width, height))
+                    }
+                }
+            })
         }
-        return renderWidth(views, badge, 0f, minimum)
+        val portrait = layout(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat(),
+        )
+        val landscape = layout(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat(),
+        )
+        return RemoteViews(landscape, portrait)
     }
 
     internal fun renderWidth(views: RemoteViews, badge: AdvisoryBadge?, width: Float,

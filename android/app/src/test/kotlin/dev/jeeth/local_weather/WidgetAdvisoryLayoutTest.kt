@@ -117,6 +117,79 @@ class WidgetAdvisoryLayoutTest {
         }
     }
 
+    @Test @Config(sdk = [31])
+    fun foldedAndTallHostsChooseDetailsIndependentlyOfTheAdvisory() {
+        val badge = AdvisoryBadge("Wind", "red", "Wind warning")
+        val remote = WidgetAdvisories.render(context,
+            RemoteViews(context.packageName, R.layout.weather_widget), badge, "Yellowknife", Bundle())
+        for (width in listOf(110, 220)) {
+            for (height in listOf(110, 150, 180)) {
+                val selected = ReflectionHelpers.callInstanceMethod<RemoteViews>(remote, "getRemoteViewsToApply",
+                    ClassParameter.from(Context::class.java, context),
+                    ClassParameter.from(SizeF::class.java, SizeF(width.toFloat(), height.toFloat())))
+                val view = selected.apply(context, null)
+                assertEquals(width == 220, view.findViewById<View>(R.id.advisory_pill).visibility == View.VISIBLE)
+                assertEquals(height >= 144, view.findViewById<View>(R.id.widget_metrics).visibility == View.VISIBLE)
+                assertEquals(height >= 162, view.findViewById<View>(R.id.sky_details).visibility == View.VISIBLE)
+                measure(view, width, height)
+                for (id in listOf(R.id.place, R.id.condition, R.id.temperature, R.id.updated,
+                    R.id.temperature_graph, R.id.daily_high, R.id.daily_low)) {
+                    val rect = bounds(view, id)
+                    assertTrue("Reading $id clipped in $width × $height: $rect",
+                        rect.height() > 0 && rect.bottom <= height && rect.top >= 0)
+                }
+                assertTrue(bounds(view, R.id.temperature).height() >= 20)
+                assertTrue(bounds(view, R.id.updated).top >= bounds(view, R.id.daily_low).bottom)
+            }
+        }
+    }
+
+    private fun measure(view: View, width: Int, height: Int) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, width, height)
+    }
+
+    @Test @Config(fontScale = 1.5f)
+    fun singleRowWidgetsProtectStaleLabelsAndRestoreFreshContent() {
+        val manager = AppWidgetManager.getInstance(context)
+        val host = shadowOf(manager)
+        val preferences = context.getSharedPreferences("single-row", Context.MODE_PRIVATE)
+        for ((provider, layout, width) in listOf(
+            Triple(TemperatureWidgetProvider(), R.layout.weather_widget_temperature, 40),
+            Triple(SummaryWidgetProvider(), R.layout.weather_widget_summary, 110),
+        )) {
+            val id = host.createWidget(provider.javaClass, layout)
+            manager.updateAppWidgetOptions(id, Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 40)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
+            })
+            val detail = if (width == 40) R.id.weather_icon else R.id.condition
+            for (saved in listOf(true, false)) {
+                val now = System.currentTimeMillis()
+                val data = JSONObject().put("place", "Toronto").put("temperature", "-16°")
+                    .put("unit", "C").put("summary", "Light snow")
+                    .put("fetchedAt", if (saved) now - 10_800_000 else now)
+                preferences.edit().putString("weather", data.toString()).commit()
+                provider.onUpdate(context, manager, intArrayOf(id), preferences)
+                val view = host.getViewFor(id)
+                measure(view, width, 40)
+                val temperature = bounds(view, R.id.temperature)
+                assertTrue(temperature.height() >= 15)
+                assertEquals(if (saved) View.GONE else View.VISIBLE, view.findViewById<View>(detail).visibility)
+                val label = view.findViewById<TextView>(R.id.widget_freshness)
+                assertEquals(if (saved) View.VISIBLE else View.GONE, label.visibility)
+                if (saved) {
+                    assertTrue(label.text.startsWith("Saved"))
+                    val rect = bounds(view, R.id.widget_freshness)
+                    assertTrue(rect.top >= temperature.bottom && rect.bottom <= 40)
+                }
+                assertTrue(view.contentDescription.contains("Toronto"))
+                assertTrue(view.contentDescription.contains("Light snow"))
+            }
+        }
+    }
+
     @Test fun providerRendersGraphExtremesAndActiveAlertsFromTheSavedSnapshot() {
         val manager = AppWidgetManager.getInstance(context)
         val shadow = shadowOf(manager)
@@ -161,6 +234,18 @@ class WidgetAdvisoryLayoutTest {
         update()
         assertEquals(View.GONE, shadow.getViewFor(id).findViewById<View>(R.id.advisory_pill).visibility)
         assertEquals(View.GONE, shadow.getViewFor(id).findViewById<View>(R.id.advisory_dot).visibility)
+        val hours = data.remove("hours")
+        update()
+        val empty = shadow.getViewFor(id)
+        assertEquals(View.GONE, empty.findViewById<View>(R.id.temperature_graph).visibility)
+        assertEquals(View.GONE, empty.findViewById<View>(R.id.daily_high).visibility)
+        assertEquals("No hourly data", empty.findViewById<TextView>(R.id.graph_time).text.toString())
+        data.put("hours", hours)
+        update()
+        val restored = shadow.getViewFor(id)
+        assertEquals(View.VISIBLE, restored.findViewById<View>(R.id.temperature_graph).visibility)
+        assertEquals(View.VISIBLE, restored.findViewById<View>(R.id.daily_high).visibility)
+        assertEquals("↑-2°", restored.findViewById<TextView>(R.id.daily_high).text.toString())
     }
 
     @Test fun previewsAndReapplyClearAnExpiredPill() {

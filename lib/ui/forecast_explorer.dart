@@ -14,12 +14,14 @@ class ForecastExplorer extends StatefulWidget {
     required this.now,
     this.compact = false,
     this.selection,
+    this.readingAnchor,
   });
   final Forecast forecast;
   final Settings settings;
   final DateTime now;
   final bool compact;
   final ForecastSelectionController? selection;
+  final GlobalKey? readingAnchor;
   @override
   State<ForecastExplorer> createState() => _ForecastExplorerState();
 }
@@ -49,7 +51,26 @@ class _ForecastExplorerState extends State<ForecastExplorer> {
             settings: widget.settings,
             compact: widget.compact,
             selectedTime: controller.selected(identity, hours)?.time,
-            onSelected: (hour) => controller.choose(identity, hour),
+            onSelected: (hour) {
+              controller.choose(identity, hour);
+              // A short display may show the strip without the reading it controls.
+              // Reveal the top of the card, leaving an already visible card still.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                final anchor = widget.readingAnchor?.currentContext;
+                if (anchor == null) return;
+                Scrollable.ensureVisible(
+                  anchor,
+                  alignmentPolicy:
+                      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+                  duration:
+                      MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                );
+              });
+            },
           ),
     );
   }

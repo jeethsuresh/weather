@@ -19,7 +19,7 @@ class CurrentWeatherCard extends StatefulWidget {
     required this.forecast,
     required this.settings,
     required this.now,
-    required this.height,
+    this.height = 0,
     this.compact = false,
     this.selection,
   });
@@ -56,6 +56,8 @@ class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
         final selected = controller.selected(identity, hours);
         final time = selected?.time ?? now;
         final rain = forecast.nextHourRain(now);
+        final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+        final chartHeight = (widget.compact ? 48.0 : 76.0) * scale.clamp(1, 2);
         final readingTimes = ForecastReadingTimes(
           forecast: forecast,
           place: settings.place,
@@ -68,7 +70,7 @@ class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
           title:
               selected == null
                   ? '${forecast.currentIsForecast ? 'CURRENT FORECAST' : 'RIGHT NOW'} · °${settings.fahrenheit ? 'F' : 'C'}'
-                  : 'HOURLY FORECAST · °${settings.fahrenheit ? 'F' : 'C'}',
+                  : 'FORECAST · ${DateFormat('EEE h:mm a').format(settings.place.local(time))} · °${settings.fahrenheit ? 'F' : 'C'}',
           headerAction:
               selected == null
                   ? null
@@ -77,11 +79,11 @@ class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
                     style: TextButton.styleFrom(
                       foregroundColor: ink,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(44, 36),
+                      minimumSize: const Size(48, 40),
                     ),
                     child: const Text('Now'),
                   ),
-          light: true,
+          compact: widget.compact,
           background:
               SkyPalette.at(
                 settings,
@@ -90,24 +92,37 @@ class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
                 summary: selected?.summary,
               ).card,
           height: widget.height,
+          footer: readingTimes,
+          frontChart: SizedBox(
+            height: chartHeight,
+            child: TemperatureRangeChart(
+              selectedTime: selected?.time,
+              hours: hours,
+              range: range,
+              settings: settings,
+            ),
+          ),
+          backChart: SizedBox(
+            height: chartHeight,
+            child: WeatherChart(
+              key: const ValueKey('precipitation-graph'),
+              selectedTime: selected?.time,
+              hours: hours,
+              range: range,
+              settings: settings,
+              kind: WeatherChartKind.precipitation,
+            ),
+          ),
           front: _CurrentFront(
             forecast: forecast,
             settings: settings,
-            hours: hours,
-            range: range,
             compact: widget.compact,
             now: time,
             selected: selected,
             signal: controller.signal,
-            readingTimes: readingTimes,
             rain: selected == null ? rain : selected.rain,
           ),
           back: _PrecipitationBack(
-            hours: hours,
-            range: range,
-            settings: settings,
-            selectedTime: selected?.time,
-            readingTimes: readingTimes,
             probabilityValue: selected == null ? rain : selected.rain,
             metrics: [
               CardMetric(
@@ -289,10 +304,13 @@ class DailyForecastList extends StatelessWidget {
                       horizontal: 12,
                       vertical: 8,
                     ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 54 * scale,
+                    child: LayoutBuilder(
+                      builder: (context, bounds) {
+                        final stacked =
+                            bounds.maxWidth <
+                            MediaQuery.textScalerOf(context).scale(12) * 19;
+                        final label = SizedBox(
+                          width: stacked ? null : 54 * scale,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
@@ -323,30 +341,56 @@ class DailyForecastList extends StatelessWidget {
                                 ),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          weatherIcon(day.summary),
-                          size: 18,
-                          color:
-                              compact
-                                  ? const Color(0xffedbf82)
-                                  : const Color(0xffb47b3e),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            day.summary,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: fg, fontSize: 12),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        reading(day.high),
-                        const SizedBox(width: 6),
-                        reading(day.low, low: true),
-                      ],
+                        );
+                        final details = Row(
+                          children: [
+                            Icon(
+                              weatherIcon(day.summary),
+                              size: 18,
+                              color:
+                                  compact
+                                      ? const Color(0xffedbf82)
+                                      : const Color(0xffb47b3e),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                day.summary,
+                                maxLines: stacked ? null : 1,
+                                overflow:
+                                    stacked
+                                        ? TextOverflow.visible
+                                        : TextOverflow.ellipsis,
+                                style: TextStyle(color: fg, fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        );
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                if (stacked)
+                                  Expanded(child: label)
+                                else ...[
+                                  label,
+                                  const SizedBox(width: 8),
+                                  Expanded(child: details),
+                                ],
+                                const SizedBox(width: 8),
+                                reading(day.high),
+                                const SizedBox(width: 6),
+                                reading(day.low, low: true),
+                              ],
+                            ),
+                            if (stacked) ...[
+                              const SizedBox(height: 4),
+                              details,
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                 );
@@ -363,101 +407,71 @@ class _CurrentFront extends StatelessWidget {
   const _CurrentFront({
     required this.forecast,
     required this.settings,
-    required this.hours,
-    required this.range,
     required this.compact,
     required this.now,
     this.selected,
     required this.signal,
-    required this.readingTimes,
     this.rain,
   });
   final HourForecast? selected;
   final int signal;
-  final Widget readingTimes;
   final double? rain;
   final Forecast forecast;
   final Settings settings;
-  final List<HourForecast> hours;
-  final ForecastChartRange range;
   final bool compact;
   final DateTime now;
+
   @override
   Widget build(BuildContext context) {
-    final scale =
-        MediaQuery.textScalerOf(context).scale(1).clamp(1, 2).toDouble();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Row(
-            children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    settings.temperature(
-                      selected == null
-                          ? forecast.temperature
-                          : selected!.temperature.isFinite
-                          ? selected!.temperature
-                          : null,
-                    ),
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: compact ? 72 : 98,
-                      fontWeight: FontWeight.w300,
-                      height: 1,
-                      letterSpacing: -4,
-                    ),
-                  ),
-                ),
-              ),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: ElasticArt(
-                    gain: 2,
-                    child: ElasticPulse(
-                      signal: signal,
-                      child:
-                          SolarDay.at(
-                                    settings.place,
-                                    now,
-                                    forecast,
-                                  ).nightAt(now) &&
-                                  conditionKind(
-                                        selected?.summary ?? forecast.summary,
-                                      ) ==
-                                      'sun'
-                              ? MoonDisc(
-                                phase: moonPhase(now),
-                                southern: settings.place.latitude < 0,
-                                size: compact ? 42 : 72,
-                              )
-                              : Icon(
-                                weatherIcon(
-                                  selected?.summary ?? forecast.summary,
-                                ),
-                                size: compact ? 42 : 72,
-                                color: const Color(0xff387da9),
-                              ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+    final summary = selected?.summary ?? forecast.summary;
+    final temperature = selected?.temperature ?? forecast.temperature;
+    final size = compact ? 32.0 : 44.0;
+    final moon =
+        SolarDay.at(settings.place, now, forecast).nightAt(now) &&
+        conditionKind(summary) == 'sun';
+    final degrees = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        settings.temperature(temperature.isFinite ? temperature : null),
+        style: TextStyle(
+          color: ink,
+          fontSize: compact ? 58 : 80,
+          fontWeight: FontWeight.w300,
+          height: 1.05,
+          letterSpacing: -3,
         ),
+      ),
+    );
+    final icon = ElasticArt(
+      gain: 2,
+      child: ElasticPulse(
+        signal: signal,
+        child:
+            moon
+                ? MoonDisc(
+                  phase: moonPhase(now),
+                  southern: settings.place.latitude < 0,
+                  size: size,
+                )
+                : Icon(
+                  weatherIcon(summary),
+                  size: size,
+                  color: const Color(0xff265d83),
+                ),
+      ),
+    );
+    final conditions = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
         Text(
-          selected?.summary ?? forecast.summary,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          summary,
           style: TextStyle(
             color: ink,
-            fontSize: compact ? 14 : 20,
-            fontWeight: FontWeight.w500,
+            fontSize: compact ? 16 : 20,
+            height: 1.2,
+            fontWeight: FontWeight.w600,
           ),
         ),
         if (rain != null || selected != null)
@@ -465,21 +479,37 @@ class _CurrentFront extends StatelessWidget {
             selected == null
                 ? 'Next hour · ${probability(rain)} rain chance'
                 : '${probability(rain)} rain chance',
-            style: const TextStyle(color: ink, fontSize: 12),
+            style: TextStyle(
+              color: ink,
+              height: 1.3,
+              fontSize: compact ? 12 : 13,
+            ),
           ),
-        readingTimes,
-        const SizedBox(height: 4),
-        const Text('Next 24 hours', style: TextStyle(color: ink, fontSize: 11)),
-        SizedBox(
-          height: (compact ? 44 : 76) * scale,
-          child: TemperatureRangeChart(
-            selectedTime: selected?.time,
-            hours: hours,
-            range: range,
-            settings: settings,
-          ),
-        ),
       ],
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final stack =
+            bounds.maxWidth < MediaQuery.textScalerOf(context).scale(14) * 18;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(flex: 2, child: degrees),
+                if (!stack) ...[
+                  const SizedBox(width: 6),
+                  Expanded(flex: 3, child: conditions),
+                ],
+                const SizedBox(width: 6),
+                icon,
+              ],
+            ),
+            if (stack) conditions,
+          ],
+        );
+      },
     );
   }
 }
@@ -490,116 +520,70 @@ class CardMetric {
 }
 
 class _PrecipitationBack extends StatelessWidget {
-  const _PrecipitationBack({
-    required this.hours,
-    required this.settings,
-    required this.metrics,
-    this.range,
-    this.probabilityValue,
-    this.selectedTime,
-    required this.readingTimes,
-  });
-  final DateTime? selectedTime;
-  final Widget readingTimes;
-  final List<HourForecast> hours;
-  final ForecastChartRange? range;
-  final Settings settings;
+  const _PrecipitationBack({required this.metrics, this.probabilityValue});
   final List<CardMetric> metrics;
   final double? probabilityValue;
+
   @override
   Widget build(BuildContext context) {
-    const fg = ink;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           children: [
-            Icon(
-              Icons.water_drop_outlined,
-              size: 13,
-              color: fg.withValues(alpha: .65),
-            ),
-            const SizedBox(width: 5),
-            Expanded(
+            const Icon(Icons.water_drop_outlined, size: 16, color: ink),
+            const SizedBox(width: 6),
+            const Expanded(
               child: Text(
                 'Precipitation chance',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: fg.withValues(alpha: .75),
-                  fontSize: 10,
-                ),
+                style: TextStyle(color: ink, fontSize: 13),
               ),
             ),
             Text(
               probability(probabilityValue),
-              style: TextStyle(
-                color: fg,
-                fontSize: 17,
+              style: const TextStyle(
+                color: ink,
+                fontSize: 23,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ),
-        readingTimes,
         const SizedBox(height: 4),
-        const Text('Next 24 hours', style: TextStyle(color: ink, fontSize: 11)),
-        Expanded(
-          child: WeatherChart(
-            key: const ValueKey('precipitation-graph'),
-            selectedTime: selectedTime,
-            hours: hours,
-            range: range,
-            settings: settings,
-            kind: WeatherChartKind.precipitation,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final metric in metrics)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        metric.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: fg.withValues(alpha: .65),
-                          fontSize: 9,
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final columns = (bounds.maxWidth /
+                    (MediaQuery.textScalerOf(context).scale(12) * 7))
+                .floor()
+                .clamp(1, metrics.length);
+            return Wrap(
+              runSpacing: 6,
+              children: [
+                for (final metric in metrics)
+                  SizedBox(
+                    width: bounds.maxWidth / columns,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          metric.label,
+                          style: const TextStyle(color: ink, fontSize: 12),
                         ),
-                      ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          metric.value,
+                        Text(
+                          metric.value == '—' ? 'Not reported' : metric.value,
                           style: TextStyle(
-                            color: fg,
-                            fontSize: metrics.length > 3 ? 13 : 17,
+                            color: ink,
+                            fontSize: metric.value == '—' ? 12 : 16,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                      ),
-                      if (metric.value == '—')
-                        Text(
-                          'Not reported',
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: fg.withValues(alpha: .65),
-                            fontSize: 8,
-                          ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ],
     );

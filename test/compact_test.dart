@@ -336,6 +336,101 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Razr 2025 selects an hour above the camera and keeps it when opened',
+    (tester) async {
+      const density = 420 / 160;
+      const camera = 84.0;
+      const status = 24.0;
+      tester.view.devicePixelRatio = density;
+      tester.view.physicalSize = const Size(1056, 1066);
+      tester.view.viewPadding =
+          tester.view.padding = const FakeViewPadding(
+            top: status * density,
+            bottom: camera * density,
+          );
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final c = compactController();
+      await tester.pumpWidget(DaybreakApp(controller: c));
+      await tester.pumpAndSettle();
+      void aboveCamera(Finder finder) {
+        final bounds = tester.getRect(finder);
+        expect(bounds.top, greaterThanOrEqualTo(status));
+        expect(bounds.bottom, lessThanOrEqualTo(1066 / density - camera));
+      }
+
+      aboveCamera(find.text('Next hour · 20% rain chance'));
+      for (final button in [
+        find.byTooltip('Refresh forecast'),
+        find.byTooltip('Weather settings'),
+        find.byKey(const ValueKey('face-rain')),
+        find.byKey(const ValueKey('face-temperature')),
+      ]) {
+        aboveCamera(button);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
+      final hour = c.forecast!.hours[2];
+      final cell = find.byKey(
+        ValueKey('hour-pip-${hour.time.toIso8601String()}'),
+      );
+      await tester.ensureVisible(cell);
+      await tester.pumpAndSettle();
+      await tester.tap(cell);
+      await tester.pumpAndSettle();
+      aboveCamera(find.text('Now'));
+      aboveCamera(find.text('40% rain chance'));
+      tester.view.physicalSize = const Size(1080, 2640);
+      tester.view.viewPadding =
+          tester.view.padding = const FakeViewPadding(top: 100, bottom: 60);
+      await tester.pumpAndSettle();
+      expect(find.byType(CompactWeatherView), findsNothing);
+      expect(find.text('40% rain chance'), findsOneWidget);
+      await tester.tap(find.text('Now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next hour · 20% rain chance'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    },
+  );
+
+  testWidgets(
+    'large text reflows the forecast and keeps search usable across a fold',
+    (tester) async {
+      viewport(tester, const Size(320, 320), cutout: 72);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = compactController();
+      await tester.pumpWidget(DaybreakApp(controller: c));
+      await tester.pumpAndSettle();
+      final rain = find.byKey(const ValueKey('face-rain'));
+      await tester.ensureVisible(rain);
+      await tester.pumpAndSettle();
+      await tester.tap(rain);
+      await tester.pumpAndSettle();
+      expect(find.text('Humidity'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Toronto'));
+      await tester.pumpAndSettle();
+      final input = find.byType(TextField);
+      await tester.ensureVisible(input);
+      await tester.enterText(input, 'V');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(822, 2012);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(input).controller!.text, 'V');
+      expect(find.byType(PlaceSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    },
+  );
+
   testWidgets('cover-card previews', (tester) async {
     viewport(tester, const Size(402, 406), cutout: 48);
     final c = compactController();
