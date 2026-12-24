@@ -5,13 +5,12 @@
   "name": "Daybreak",
   "directory": ".",
   "engine": "flutter",
-  "version": "1.9.1",
-  "versionCode": 1901,
+  "version": "1.9.2",
+  "versionCode": 1902,
   "entries": {
     "macos": "Daybreak.app"
   },
   "changes": [
-    "Restored the Daybreak 1.7.1 forecast, city picker and settings.",
-    "Dragging across the temperature or rain graph no longer changes the selected hour. Tap the graph or choose an hour below it."
+    "Clicking either graph now flips the weather card and keeps the selected hour. Choose an hour below the card to change the forecast."
   ]
 }

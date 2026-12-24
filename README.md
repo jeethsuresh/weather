@@ -14,7 +14,7 @@ On macOS, get the signed, notarized universal app from [Private Store](https://a
 
 Short app windows (600 logical pixels tall or less) automatically use a compact, vertically scrolling card layout. Opening the phone returns to the full forecast. There is no portrait lock. The compact layout honors Android's reported camera-cutout and navigation safe insets.
 
-Tap the current weather card outside the graph to flip between temperature and rain. The back shows wind, humidity and the feels-like temperature. Tap either graph or an hour in the strip to see its forecast. Dragging across the graph leaves the selection unchanged. Tap **Now** to return to current conditions.
+Tap the current weather card, including either graph, to flip between temperature and rain. The back shows wind, humidity and the feels-like temperature. Tap an hour in the strip to see its forecast. Flipping the card keeps that hour selected. Tap **Now** to return to current conditions.
 
 Both graphs span the next 24 hours, including across midnight and daylight-saving changes. Missing hours leave gaps and the high and low come from the available hourly readings. The hourly strip scrolls horizontally. The daily list shows the weekday, date, weather icon, summary, high and low. The card keeps its face when scrolling and folding. Reduced motion disables its flip animation.
 

@@ -116,7 +116,6 @@ void main() {
         find.byKey(const ValueKey('forecast-explorer-chart')),
         findsNothing,
       );
-      // Flip from the header, not the interactive chart.
       await tester.tap(find.textContaining('FORECAST ·'));
       await tester.pumpAndSettle();
       expect(find.byType(WeatherChart), findsOneWidget);
@@ -132,8 +131,12 @@ void main() {
 
   for (final compact in [false, true]) {
     testWidgets(
-      'dragging either hero graph leaves the hour and face unchanged (compact: $compact)',
+      'graph taps flip the card, drags do nothing and neither selects an hour (compact: $compact)',
       (tester) async {
+        await tester.binding.setSurfaceSize(
+          compact ? const Size(402, 406) : const Size(411, 1006),
+        );
+        addTearDown(() => tester.binding.setSurfaceSize(null));
         await tester.pumpWidget(scene(compact: compact));
         final temperature = find.byKey(
           const ValueKey('hero-temperature-chart'),
@@ -145,14 +148,18 @@ void main() {
         expect(selection.time, isNull);
         expect(temperature, findsOneWidget);
 
+        await tester.tap(temperature);
+        await tester.pumpAndSettle();
+        expect(rain, findsOneWidget);
+        expect(selection.time, isNull);
+
         final hour = forecast.hours[1].time;
         await tester.tap(
           find.byKey(ValueKey('hour-pip-${hour.toIso8601String()}')),
         );
         await tester.pumpAndSettle();
         expect(selection.time, hour);
-        await tester.tap(find.textContaining('FORECAST ·'));
-        await tester.pumpAndSettle();
+        expect(rain, findsOneWidget);
         await tester.drag(rain, const Offset(-160, 0));
         await tester.pumpAndSettle();
         expect(selection.time, hour);
@@ -160,18 +167,31 @@ void main() {
 
         await tester.tap(rain);
         await tester.pumpAndSettle();
-        expect(selection.time, forecast.hours.last.time);
+        expect(temperature, findsOneWidget);
+        expect(selection.time, hour);
+
+        await tester.tap(temperature);
+        await tester.pumpAndSettle();
         expect(rain, findsOneWidget);
+        expect(selection.time, hour);
+        await tester.tap(find.text('Now'));
+        await tester.pumpAndSettle();
+        expect(rain, findsOneWidget);
+        expect(selection.time, isNull);
       },
     );
   }
 
   testWidgets(
-    'chart taps and keyboard synchronize the strip, preserve gaps and fold state',
+    'hour strip taps and keyboard preserve missing readings and fold state',
     (tester) async {
       await tester.pumpWidget(scene());
       final chart = find.byKey(const ValueKey('hero-temperature-chart'));
-      await tester.tap(chart);
+      await tester.tap(
+        find.byKey(
+          ValueKey('hour-pip-${forecast.hours.last.time.toIso8601String()}'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(selection.time, forecast.hours.last.time);
       Focus.of(tester.element(chart)).requestFocus();
