@@ -58,16 +58,22 @@ internal object WidgetAdvisories {
     }
 
     fun render(context: Context, views: RemoteViews, badge: AdvisoryBadge?, place: String,
-               options: Bundle): RemoteViews {
+               options: Bundle, hasGraph: Boolean): RemoteViews {
         val minimum = if (badge == null || badge.label.isEmpty()) Float.POSITIVE_INFINITY
             else pillWidth(context, badge, place)
         // Measure the alert and the body independently. A tall, narrow cell may
         // have room for wind and precipitation but only a dot beside the city.
         val extra = 14f * (context.resources.configuration.fontScale - 1f).coerceAtLeast(0f)
+        val trendHeight = 108f + extra
         val metricsHeight = 144f + extra
         val solarHeight = metricsHeight + 18f
         fun layout(width: Float, height: Float): RemoteViews {
             val result = renderWidth(views.clone(), badge, width, minimum)
+            // On the folded launcher a 2×2 cell can be only 88 dp tall.
+            // Leave the temperature room instead of compressing the plot into a line.
+            val showTrend = height >= trendHeight
+            result.setViewVisibility(R.id.temperature_graph, if (showTrend && hasGraph) View.VISIBLE else View.GONE)
+            result.setViewVisibility(R.id.widget_range, if (showTrend) View.VISIBLE else View.GONE)
             result.setViewVisibility(R.id.widget_metrics, if (height >= metricsHeight) View.VISIBLE else View.GONE)
             result.setViewVisibility(R.id.sky_details, if (height >= solarHeight) View.VISIBLE else View.GONE)
             return result
@@ -78,7 +84,7 @@ internal object WidgetAdvisories {
             val widths = if (minimum.isFinite()) listOf(1f, minimum) else listOf(1f)
             return RemoteViews(buildMap {
                 for (width in widths) {
-                    for (height in listOf(1f, metricsHeight, solarHeight)) {
+                    for (height in listOf(1f, trendHeight, metricsHeight, solarHeight)) {
                         put(SizeF(width, height), layout(width, height))
                     }
                 }
@@ -86,11 +92,11 @@ internal object WidgetAdvisories {
         }
         val portrait = layout(
             options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat(),
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat().takeIf { it > 0f } ?: trendHeight,
         )
         val landscape = layout(
             options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat(),
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat().takeIf { it > 0f } ?: trendHeight,
         )
         return RemoteViews(landscape, portrait)
     }

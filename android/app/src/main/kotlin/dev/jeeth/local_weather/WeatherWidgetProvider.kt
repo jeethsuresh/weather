@@ -69,7 +69,6 @@ abstract class CachedWeatherWidget(
                 views.setTextViewText(R.id.daily_high, if (wide) "High $high" else "↑$high")
                 views.setTextViewText(R.id.daily_low, if (wide) "Low $low" else "↓$low")
                 views.setImageViewBitmap(R.id.temperature_graph, graph)
-                views.setViewVisibility(R.id.temperature_graph, if (trend.size < 2) View.GONE else View.VISIBLE)
                 val showRange = if (trend.isEmpty()) View.GONE else View.VISIBLE
                 views.setViewVisibility(R.id.daily_high, showRange)
                 views.setViewVisibility(R.id.daily_low, showRange)
@@ -122,7 +121,7 @@ abstract class CachedWeatherWidget(
             views.setOnClickPendingIntent(R.id.widget_root, click)
             manager.updateAppWidget(id, if (details) WidgetAdvisories.render(
                 context, views, advisory, data.optString("place", "Daybreak"),
-                options,
+                options, hasGraph = trend.size >= 2,
             ) else views)
         }
     }

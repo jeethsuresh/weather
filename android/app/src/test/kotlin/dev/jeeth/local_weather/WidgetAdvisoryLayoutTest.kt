@@ -107,7 +107,7 @@ class WidgetAdvisoryLayoutTest {
         val badge = AdvisoryBadge("Frost", "yellow", "YELLOW ADVISORY - FROST")
         val remote = RemoteViews(context.packageName, R.layout.weather_widget)
         remote.setTextViewText(R.id.place, "Yellowknife")
-        val rendered = WidgetAdvisories.render(context, remote, badge, "Yellowknife", Bundle())
+        val rendered = WidgetAdvisories.render(context, remote, badge, "Yellowknife", Bundle(), hasGraph = true)
         for ((width, visible) in listOf(110f to View.GONE, 240f to View.VISIBLE)) {
             val selected = ReflectionHelpers.callInstanceMethod<RemoteViews>(rendered, "getRemoteViewsToApply",
                 ClassParameter.from(Context::class.java, context),
@@ -121,25 +121,30 @@ class WidgetAdvisoryLayoutTest {
     fun foldedAndTallHostsChooseDetailsIndependentlyOfTheAdvisory() {
         val badge = AdvisoryBadge("Wind", "red", "Wind warning")
         val remote = WidgetAdvisories.render(context,
-            RemoteViews(context.packageName, R.layout.weather_widget), badge, "Yellowknife", Bundle())
+            RemoteViews(context.packageName, R.layout.weather_widget), badge, "Yellowknife", Bundle(), hasGraph = true)
         for (width in listOf(110, 220)) {
-            for (height in listOf(110, 150, 180)) {
+            for (height in listOf(88, 110, 150, 180)) {
                 val selected = ReflectionHelpers.callInstanceMethod<RemoteViews>(remote, "getRemoteViewsToApply",
                     ClassParameter.from(Context::class.java, context),
                     ClassParameter.from(SizeF::class.java, SizeF(width.toFloat(), height.toFloat())))
                 val view = selected.apply(context, null)
                 assertEquals(width == 220, view.findViewById<View>(R.id.advisory_pill).visibility == View.VISIBLE)
+                assertEquals(height >= 108, view.findViewById<View>(R.id.temperature_graph).visibility == View.VISIBLE)
+                assertEquals(height >= 108, view.findViewById<View>(R.id.widget_range).visibility == View.VISIBLE)
                 assertEquals(height >= 144, view.findViewById<View>(R.id.widget_metrics).visibility == View.VISIBLE)
                 assertEquals(height >= 162, view.findViewById<View>(R.id.sky_details).visibility == View.VISIBLE)
                 measure(view, width, height)
-                for (id in listOf(R.id.place, R.id.condition, R.id.temperature, R.id.updated,
-                    R.id.temperature_graph, R.id.daily_high, R.id.daily_low)) {
+                val rows = mutableListOf(R.id.place, R.id.condition, R.id.temperature, R.id.updated)
+                if (height >= 108) rows.addAll(listOf(R.id.temperature_graph, R.id.daily_high, R.id.daily_low))
+                for (id in rows) {
                     val rect = bounds(view, id)
                     assertTrue("Reading $id clipped in $width × $height: $rect",
                         rect.height() > 0 && rect.bottom <= height && rect.top >= 0)
                 }
                 assertTrue(bounds(view, R.id.temperature).height() >= 20)
-                assertTrue(bounds(view, R.id.updated).top >= bounds(view, R.id.daily_low).bottom)
+                val lastRow = if (height >= 108) R.id.daily_low else R.id.condition
+                assertTrue(bounds(view, R.id.updated).top >= bounds(view, lastRow).bottom)
+                if (height == 88) assertTrue(bounds(view, R.id.temperature).height() >= 30)
             }
         }
     }
