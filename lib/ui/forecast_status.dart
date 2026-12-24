@@ -48,6 +48,29 @@ class ForecastReadingTimes extends StatelessWidget {
       WeatherSource.openMeteo => 'Current estimate for',
       _ => 'Observed',
     };
+    final observed = place.local(hour?.time ?? forecast.observedAt);
+    final today = place.local(now);
+    if (!forecast.staleAt(now) &&
+        DateUtils.isSameDay(observed, today) &&
+        DateUtils.isSameDay(place.local(forecast.fetchedAt), today)) {
+      return DefaultTextStyle.merge(
+        style: const TextStyle(color: ink, fontSize: 12),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          children: [
+            Text(
+              '$readingLabel ${DateFormat('h:mm a').format(observed)} ${observed.timeZoneName}',
+            ),
+            Text(
+              'Fetched ${age(forecast.fetchedAt, now)}',
+              semanticsLabel:
+                  'Fetched ${localReadingTime(place, forecast.fetchedAt)}',
+            ),
+          ],
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -131,8 +154,11 @@ class OfficialAlerts extends StatelessWidget {
         hasAlerts ? ink : (dark ? const Color(0xffbbd4e9) : muted);
     return Container(
       key: const ValueKey('official-alerts'),
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      margin: EdgeInsets.only(bottom: hasAlerts ? 10 : 6),
+      padding:
+          hasAlerts
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
+              : const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
         color: hasAlerts ? const Color(0xffffe8df) : null,
         borderRadius: BorderRadius.circular(14),

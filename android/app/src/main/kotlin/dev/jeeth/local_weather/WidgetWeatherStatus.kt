@@ -14,16 +14,26 @@ internal class WidgetWeatherStatus(data: JSONObject, now: Long) {
         else -> null
     }
 
+    private val age = when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "${minutes}m ago"
+        minutes < 1_440 -> "${minutes / 60}h ago"
+        else -> "${minutes / 1_440}d ago"
+    }
+
     val freshness: String
-        get() {
-            if (fetchedAt <= 0) return "Open Daybreak to load the forecast"
-            val age = when {
-                minutes < 1 -> "just now"
-                minutes < 60 -> "${minutes}m ago"
-                minutes < 1_440 -> "${minutes / 60}h ago"
-                else -> "${minutes / 1_440}d ago"
-            }
-            return if (staleLabel == null) "Fetched $age" else "$staleLabel · fetched $age"
+        get() = when {
+            fetchedAt <= 0 -> "Open Daybreak to load the forecast"
+            staleLabel == null -> "Fetched $age"
+            else -> "$staleLabel · fetched $age"
+        }
+
+    val compactFreshness: String
+        get() = when {
+            fetchedAt <= 0 -> "Open Daybreak"
+            saved -> "Saved · $age"
+            staleLabel != null -> staleLabel
+            else -> freshness
         }
 
     val alertAvailability = when {

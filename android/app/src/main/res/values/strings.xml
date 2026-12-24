@@ -4,5 +4,17 @@
     <string name="widget_details_name">Daybreak · 2×2</string>
     <string name="widget_temperature_description">Temperature and weather icon. Tap to open Daybreak.</string>
     <string name="widget_summary_description">Temperature, weather icon and conditions. Tap to open Daybreak.</string>
-    <string name="widget_description">Temperature, daily high and low, hourly temperature graph, wind speed and precipitation chance. Tap to open Daybreak.</string>
+    <string name="widget_description">Current conditions and alerts. Taller cells add a 12-hour trend, wind and precipitation. Tap to open Daybreak.</string>
+    <string name="widget_preview_app">Daybreak</string>
+    <string name="widget_preview_temperature">16°</string>
+    <string name="widget_preview_condition">Partly cloudy</string>
+    <string name="widget_preview_high">↑17°</string>
+    <string name="widget_preview_period">12h</string>
+    <string name="widget_preview_low">↓5°</string>
+    <string name="widget_preview_wind_label">Wind</string>
+    <string name="widget_preview_wind">12 km/h</string>
+    <string name="widget_preview_rain_label">Rain 3pm</string>
+    <string name="widget_preview_rain">20%</string>
+    <string name="widget_preview_solar">↑ 7:00am  ↓ 6:00pm</string>
+    <string name="widget_preview_updated">Fetched just now</string>
 </resources>

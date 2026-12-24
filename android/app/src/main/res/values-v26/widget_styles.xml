@@ -1,0 +1,12 @@
+<resources>
+    <style name="WidgetLine" parent="WidgetLineBase">
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">10dp</item>
+        <item name="android:autoSizeMaxTextSize">13sp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
+    </style>
+    <style name="WidgetTemperature" parent="WidgetTemperatureBase">
+        <item name="android:autoSizeMinTextSize">12dp</item>
+        <item name="android:autoSizeMaxTextSize">40sp</item>
+    </style>
+</resources>

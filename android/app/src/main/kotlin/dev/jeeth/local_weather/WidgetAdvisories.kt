@@ -58,23 +58,47 @@ internal object WidgetAdvisories {
     }
 
     fun render(context: Context, views: RemoteViews, badge: AdvisoryBadge?, place: String,
-               options: Bundle): RemoteViews {
+               options: Bundle, hasGraph: Boolean): RemoteViews {
         val minimum = if (badge == null || badge.label.isEmpty()) Float.POSITIVE_INFINITY
             else pillWidth(context, badge, place)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && minimum.isFinite()) {
-            // The launcher picks for its actual size, including rotation/foldable changes.
-            return RemoteViews(mapOf(
-                SizeF(0f, 0f) to renderWidth(views.clone(), badge, 0f, minimum),
-                SizeF(minimum, 0f) to renderWidth(views.clone(), badge, minimum, minimum),
-            ))
+        // Measure the alert and the body independently. A tall, narrow cell may
+        // have room for wind and precipitation but only a dot beside the city.
+        val extra = 14f * (context.resources.configuration.fontScale - 1f).coerceAtLeast(0f)
+        val trendHeight = 108f + extra
+        val metricsHeight = 144f + extra
+        val solarHeight = metricsHeight + 18f
+        fun layout(width: Float, height: Float): RemoteViews {
+            val result = renderWidth(views.clone(), badge, width, minimum)
+            // On the folded launcher a 2×2 cell can be only 88 dp tall.
+            // Leave the temperature room instead of compressing the plot into a line.
+            val showTrend = height >= trendHeight
+            result.setViewVisibility(R.id.temperature_graph, if (showTrend && hasGraph) View.VISIBLE else View.GONE)
+            result.setViewVisibility(R.id.widget_range, if (showTrend) View.VISIBLE else View.GONE)
+            result.setViewVisibility(R.id.widget_metrics, if (height >= metricsHeight) View.VISIBLE else View.GONE)
+            result.setViewVisibility(R.id.sky_details, if (height >= solarHeight) View.VISIBLE else View.GONE)
+            return result
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && minimum.isFinite()) {
-            val portrait = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
-            val landscape = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat()
-            return RemoteViews(renderWidth(views.clone(), badge, landscape, minimum),
-                renderWidth(views.clone(), badge, portrait, minimum))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Supply a grid of breakpoints so the host can switch on rotation
+            // or folding without waiting for the next weather refresh.
+            val widths = if (minimum.isFinite()) listOf(1f, minimum) else listOf(1f)
+            return RemoteViews(buildMap {
+                for (width in widths) {
+                    for (height in listOf(1f, trendHeight, metricsHeight, solarHeight)) {
+                        put(SizeF(width, height), layout(width, height))
+                    }
+                }
+            })
         }
-        return renderWidth(views, badge, 0f, minimum)
+        val portrait = layout(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat().takeIf { it > 0f } ?: trendHeight,
+        )
+        val landscape = layout(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat().takeIf { it > 0f } ?: trendHeight,
+        )
+        return RemoteViews(landscape, portrait)
     }
 
     internal fun renderWidth(views: RemoteViews, badge: AdvisoryBadge?, width: Float,
