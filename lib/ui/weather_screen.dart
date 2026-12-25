@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'interaction_juice.dart';
 import '../background.dart';
@@ -15,7 +14,9 @@ import '../location.dart';
 
 import '../sky.dart';
 import 'sky_weather.dart';
+import 'alert_details.dart';
 import 'compact_weather.dart';
+import 'open_link.dart';
 import 'weather_style.dart';
 import 'forecast_cards.dart';
 import 'forecast_explorer.dart';
@@ -607,6 +608,7 @@ class _AlertCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
     ),
     child: ExpansionTile(
+      key: alertTileKey(alert),
       shape: const Border(),
       leading: const Icon(Icons.warning_amber, color: Color(0xffa54d35)),
       title: Text(
@@ -616,10 +618,7 @@ class _AlertCard extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: SelectableText(
-            alert.detail,
-            style: const TextStyle(fontSize: 12, height: 1.5),
-          ),
+          child: AlertDetails(alert: alert),
         ),
       ],
     ),
@@ -868,21 +867,6 @@ class _PlaceSheetState extends State<PlaceSheet> {
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({super.key, required this.controller});
   final WeatherController controller;
-  Future<void> openLink(BuildContext context, String url) async {
-    try {
-      await const MethodChannel(
-        'dev.jeeth.daybreak/actions',
-      ).invokeMethod<void>('openLink', {'url': url});
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open your browser. Try again.'),
-          ),
-        );
-      }
-    }
-  }
 
   Future<void> addWidget(BuildContext context, String provider) async {
     try {

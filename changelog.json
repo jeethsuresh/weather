@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "1.9.2",
-  "versionCode": 21,
+  "version": "1.9.3",
+  "versionCode": 22,
   "changes": [
-    "Tapping either graph now flips the weather card and keeps the selected hour. Tap an hour below the card to change the forecast."
+    "Expand special weather statements to read Environment Canada’s full text in Daybreak. If the text doesn’t load, you can still open the official report."
   ]
 }

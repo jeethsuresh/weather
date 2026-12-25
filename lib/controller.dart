@@ -44,7 +44,16 @@ class WeatherController extends ChangeNotifier {
     if (cached != null && _revision == 0 && !_disposed) {
       await _publish(selected, cached);
     }
-    await refresh();
+    // Upgrade cached link-only statements without waiting for the hourly refresh.
+    await refresh(
+      force:
+          cached?.alerts.any(
+            (alert) =>
+                alert.needsText &&
+                (alert.expires?.isAfter(repository.api.now()) ?? true),
+          ) ??
+          false,
+    );
   }
 
   Future<void> _schedule() async {

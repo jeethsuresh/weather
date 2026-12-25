@@ -54,13 +54,17 @@ Future<void> loadFonts() async {
   }
 }
 
-WeatherController compactController({LocationLookup? locationLookup}) {
+WeatherController compactController({
+  LocationLookup? locationLookup,
+  List<WeatherAlert> alerts = const [],
+}) {
   final now = DateTime.now().toUtc();
   final start = DateTime.utc(now.year, now.month, now.day, now.hour + 1);
   final local = Place.toronto.local(now);
   final today = DateTime.utc(local.year, local.month, local.day);
   final f = Forecast(
     source: WeatherSource.canada,
+    alerts: alerts,
     fetchedAt: now,
     observedAt: now,
     temperature: 16,
@@ -332,6 +336,76 @@ void main() {
       c.dispose();
     },
   );
+
+  for (final size in [const Size(402, 406), const Size(390, 844)]) {
+    testWidgets('expand a statement and open its source on $size', (
+      tester,
+    ) async {
+      viewport(tester, size);
+      const url = 'https://weather.gc.ca/warnings/report_e.html?on61#123';
+      const title = 'SPECIAL WEATHER STATEMENT';
+      const detail =
+          'Windy conditions.\n\nWhat:\nStrong gusts.\n\nWhen:\nTonight.';
+      final controller = compactController(
+        alerts: [WeatherAlert(title, detail, sourceUrl: Uri.parse(url))],
+      );
+      const actions = MethodChannel('dev.jeeth.daybreak/actions');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      MethodCall? opened;
+      messenger.setMockMethodCallHandler(actions, (call) async {
+        opened = call;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(actions, null));
+      await tester.pumpWidget(DaybreakApp(controller: controller));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(title),
+        140,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('View official alert'), findsNothing);
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      final body = tester.widget<SelectableText>(find.byType(SelectableText));
+      expect(body.textSpan!.toPlainText(), detail);
+      expect(find.text(url), findsNothing);
+      final link = find.text('View official alert');
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      expect(opened, isNull);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(opened?.method, 'openLink');
+      expect(opened?.arguments, {'url': url});
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    });
+  }
+
+  testWidgets('a missing bulletin leaves the official report available', (
+    tester,
+  ) async {
+    viewport(tester, const Size(390, 844));
+    const url = 'https://weather.gc.ca/warnings/report_e.html?on61';
+    final controller = compactController(
+      alerts: [WeatherAlert('Statement', '', sourceUrl: Uri.parse(url))],
+    );
+    await tester.pumpWidget(DaybreakApp(controller: controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Statement'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Alert details are unavailable right now.'),
+      findsOneWidget,
+    );
+    expect(find.text('View official alert'), findsOneWidget);
+    expect(find.text(url), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+  });
 
   testWidgets('cover-card previews', (tester) async {
     viewport(tester, const Size(402, 406), cutout: 48);

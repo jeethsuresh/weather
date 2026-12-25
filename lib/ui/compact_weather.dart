@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'alert_details.dart';
 import 'interaction_juice.dart';
 import '../controller.dart';
 import '../models.dart';
@@ -250,6 +251,7 @@ class CompactWeatherView extends StatelessWidget {
                                 child: Card(
                                   color: const Color(0xfff6d3b0),
                                   child: ExpansionTile(
+                                    key: alertTileKey(alert),
                                     iconColor: ink,
                                     collapsedIconColor: ink,
                                     title: Text(
@@ -266,13 +268,7 @@ class CompactWeatherView extends StatelessWidget {
                                     children: [
                                       Padding(
                                         padding: const EdgeInsets.all(16),
-                                        child: Text(
-                                          alert.detail,
-                                          style: const TextStyle(
-                                            color: ink,
-                                            fontSize: 12,
-                                          ),
-                                        ),
+                                        child: AlertDetails(alert: alert),
                                       ),
                                     ],
                                   ),
