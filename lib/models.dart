@@ -200,26 +200,56 @@ class WeatherAlert {
   const WeatherAlert(
     this.title,
     this.detail, {
+    this.sourceUrl,
     this.expires,
     this.type = '',
     this.colour = '',
   });
   final String title, detail, type, colour;
+  final Uri? sourceUrl;
   final DateTime? expires;
+  bool get needsText =>
+      detail.isEmpty && (sourceUrl?.fragment.isNotEmpty ?? false);
+
+  static Uri? canadaUrl(Object? value) {
+    if (value is! String ||
+        !RegExp(
+          r'^https://\S+$',
+          caseSensitive: false,
+        ).hasMatch(value.trim())) {
+      return null;
+    }
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != 'weather.gc.ca' ||
+        uri.userInfo.isNotEmpty ||
+        uri.port != 443) {
+      return null;
+    }
+    return uri;
+  }
+
   Json toJson() => {
     'title': title,
     'detail': detail,
+    if (sourceUrl != null) 'sourceUrl': sourceUrl.toString(),
     'expires': expires?.toIso8601String(),
     'type': type,
     'colour': colour,
   };
-  factory WeatherAlert.fromJson(Json j) => WeatherAlert(
-    j['title'],
-    j['detail'],
-    expires: DateTime.tryParse(j['expires'] ?? ''),
-    type: j['type'] ?? '',
-    colour: j['colour'] ?? '',
-  );
+  factory WeatherAlert.fromJson(Json j) {
+    // Older Canadian forecasts stored the report link as the entire detail.
+    final legacyUrl = canadaUrl(j['detail']);
+    return WeatherAlert(
+      j['title'],
+      legacyUrl == null ? j['detail'] : '',
+      sourceUrl: canadaUrl(j['sourceUrl']) ?? legacyUrl,
+      expires: DateTime.tryParse(j['expires'] ?? ''),
+      type: j['type'] ?? '',
+      colour: j['colour'] ?? '',
+    );
+  }
 }
 
 class Forecast {

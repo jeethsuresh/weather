@@ -5,12 +5,12 @@
   "name": "Daybreak",
   "directory": ".",
   "engine": "flutter",
-  "version": "1.9.2",
-  "versionCode": 1902,
+  "version": "1.9.3",
+  "versionCode": 1903,
   "entries": {
     "macos": "Daybreak.app"
   },
   "changes": [
-    "Clicking either graph now flips the weather card and keeps the selected hour. Choose an hour below the card to change the forecast."
+    "Expand special weather statements to read Environment Canada’s full text in Daybreak. If the text doesn’t load, you can still open the official report."
   ]
 }

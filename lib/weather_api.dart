@@ -191,7 +191,42 @@ class WeatherApi {
       site = feature['properties']['identifier'] ?? feature['id'];
       if (site != null) await store.write('canada.site.${p.id}', site);
     }
-    return parseCanada(feature!, now(), place: p);
+    final fetchedAt = now();
+    final alerts = _canadaAlerts(feature!, fetchedAt);
+    final details =
+        alerts.any((alert) => alert.needsText)
+            ? await _canadaAlertDetails(feature)
+            : const <Json>[];
+    return parseCanada(
+      feature,
+      fetchedAt,
+      place: p,
+      alerts: [
+        for (final alert in alerts) _withAlertText(alert, details, fetchedAt),
+      ],
+    );
+  }
+
+  // Query only the public forecast station, not the user's precise location.
+  Future<List<Json>> _canadaAlertDetails(Json feature) async {
+    if (feature['geometry'] case {'coordinates': [num lon, num lat, ...]}) {
+      final uri =
+          Uri.https('api.weather.gc.ca', '/collections/weather-alerts/items', {
+            'f': 'json',
+            'filter': 'INTERSECTS(geometry,POINT($lon $lat))',
+            'skipGeometry': 'true',
+            'limit': '50',
+          });
+      try {
+        final data = await http.get(uri).timeout(const Duration(seconds: 5));
+        if (data['features'] case List items) {
+          return items.whereType<Json>().toList();
+        }
+      } catch (_) {
+        // An unavailable or malformed alert feed must not discard the forecast.
+      }
+    }
+    return const [];
   }
 
   Future<Forecast> nws(Place p) async {
@@ -321,10 +356,73 @@ Forecast parseOpenMeteo(Json j, Place p, DateTime now, {String? notice}) {
   );
 }
 
+WeatherAlert _withAlertText(
+  WeatherAlert alert,
+  List<Json> items,
+  DateTime now,
+) {
+  if (!alert.needsText) return alert;
+  // City Page fragments are GeoMet event IDs without the area suffix.
+  // Never match a generic statement by title or pick between multiple areas.
+  final event = alert.sourceUrl!.fragment;
+  final matches =
+      items.where((item) {
+        final id = item['id'];
+        return id is String && id.startsWith('${event}_');
+      }).toList();
+  if (matches.length != 1) return alert;
+  if (matches.single['properties'] case {
+    'alert_text_en': String text,
+    'status_en': 'issued' || 'continued' || 'changed_from',
+    'expiration_datetime': String expiry,
+  }) {
+    final end = DateTime.tryParse(expiry);
+    if (end == null || !end.isAfter(now) || text.trim().isEmpty) return alert;
+    return WeatherAlert(
+      alert.title,
+      text.trim().replaceAll('\r\n', '\n'),
+      sourceUrl: alert.sourceUrl,
+      expires:
+          alert.expires == null || end.isBefore(alert.expires!)
+              ? end
+              : alert.expires,
+      type: alert.type,
+      colour: alert.colour,
+    );
+  }
+  return alert;
+}
+
+List<WeatherAlert> _canadaAlerts(Json feature, DateTime now) {
+  final alerts = <WeatherAlert>[];
+  for (final w in _objects(feature['properties']['warnings'])) {
+    final title = _text(w['description'], _text(w['event'], _text(w['title'])));
+    final expires = _date(w['expiryTime'] ?? w['expires']);
+    if (title.isEmpty || (expires != null && !expires.isAfter(now))) continue;
+    final text = _text(w['text']).trim();
+    alerts.add(
+      WeatherAlert(
+        title,
+        RegExp(r'^https?://\S+$', caseSensitive: false).hasMatch(text)
+            ? ''
+            : text,
+        sourceUrl:
+            WeatherAlert.canadaUrl(_en(w['url'])) ??
+            WeatherAlert.canadaUrl(text),
+        expires: expires,
+        type: _text(w['type']),
+        colour: _text(w['alertColourLevel']),
+      ),
+    );
+  }
+  return alerts;
+}
+
 Forecast parseCanada(
   Json feature,
   DateTime now, {
   Place place = Place.toronto,
+  List<WeatherAlert>? alerts,
 }) {
   final p = feature['properties'] as Json;
   final current = (p['currentConditions'] as Json?) ?? <String, dynamic>{};
@@ -411,22 +509,6 @@ Forecast parseCanada(
   // ECCC can carry a windChill field outside its valid temperature range.
   if (temperature <= 10) feelsLike = _value(current['windChill']);
   if (temperature >= 20) feelsLike = _value(current['humidex']);
-  final alerts = <WeatherAlert>[];
-  for (final w in _objects(p['warnings'])) {
-    final title = _text(w['description'], _text(w['event'], _text(w['title'])));
-    final expires = _date(w['expiryTime'] ?? w['expires']);
-    if (title.isNotEmpty && (expires == null || expires.isAfter(now))) {
-      alerts.add(
-        WeatherAlert(
-          title,
-          _text(w['text'], _text(w['url'])),
-          expires: expires,
-          type: _text(w['type']),
-          colour: _text(w['alertColourLevel']),
-        ),
-      );
-    }
-  }
   return Forecast(
     source: WeatherSource.canada,
     fetchedAt: now,
@@ -441,7 +523,7 @@ Forecast parseCanada(
     wind: _value(current['wind']?['speed']),
     hours: hours,
     days: days.take(7).toList(),
-    alerts: alerts,
+    alerts: alerts ?? _canadaAlerts(feature, now),
     sunrise: _date(p['riseSet']?['sunrise']),
     sunset: _date(p['riseSet']?['sunset']),
     station: _text(p['name']),
