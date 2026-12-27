@@ -507,7 +507,9 @@ class _CurrentFront extends StatelessWidget {
           height: (compact ? 44 : 76) * scale,
           child: TemperatureRangeChart(
             selectedTime: selected?.time,
-            hours: range.temperaturePoints(forecast, hours),
+            // Joining the observation to a different forecast run invents
+            // a trend. The line and the strip share only forecast samples.
+            hours: hours,
             range: range,
             settings: settings,
           ),

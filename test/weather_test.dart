@@ -301,7 +301,13 @@ void main() {
       await api.fetch(const Settings(place: p));
       expect(await store.read('canada.site.${p.id}'), 'on-143');
       await api.fetch(const Settings(place: p));
-      expect(http.calls.last.path, endsWith('/on-143'));
+      expect(
+        http.calls
+            .where((uri) => uri.path.contains('citypageweather'))
+            .last
+            .path,
+        endsWith('/on-143'),
+      );
     },
   );
 

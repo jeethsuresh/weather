@@ -307,9 +307,9 @@ class _WeatherScreenState extends State<WeatherScreen> {
                                         settings: s,
                                       ),
                                     const SizedBox(height: 16),
-                                    const _SectionTitle(
+                                    _SectionTitle(
                                       'A little further out',
-                                      trailing: 'HIGH / LOW',
+                                      trailing: dailyRangeLabel(f),
                                     ),
                                     const SizedBox(height: 8),
                                     if (f.days.isNotEmpty)
@@ -525,6 +525,11 @@ class _SourceCard extends StatelessWidget {
                   '${forecast.station == null ? '' : ' · ${forecast.station}'}',
                   style: const TextStyle(fontSize: 11, color: muted),
                 ),
+                if (forecast.temperatureModelRun != null)
+                  const Text(
+                    'Hourly temperatures from Environment Canada’s HRDPS station model. Other forecasts from the city bulletin.',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
                 if (forecast.source == WeatherSource.openMeteo)
                   const Padding(
                     padding: EdgeInsets.only(top: 5),

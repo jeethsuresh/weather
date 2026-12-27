@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "1.9.4",
-  "versionCode": 23,
+  "version": "1.9.5",
+  "versionCode": 24,
   "changes": [
-    "The temperature graph starts with the recent reading and labels the next 24 hours. An hour is highlighted only when you select it.",
-    "Canadian hourly forecasts show when they were issued. Overnight forecasts show just the low when no high was issued.",
-    "Mainly clear skies now show the sun or moon. The app and widget use the same upcoming hours."
+    "Canadian hourly temperatures use a newer Environment Canada station forecast when it covers the full forecast window. The app and widget fall back to the city forecast if needed.",
+    "The graph starts at the first forecast hour and shows when the high and low are expected. It no longer draws a sudden change between an observation and a separate forecast.",
+    "Daybreak checks for newer Canadian forecasts sooner when you reopen the app."
   ]
 }

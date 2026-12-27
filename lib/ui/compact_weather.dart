@@ -228,24 +228,25 @@ class CompactWeatherView extends StatelessWidget {
                               ),
                             ],
                             if (f.days.isNotEmpty)
-                              const Padding(
-                                padding: EdgeInsets.fromLTRB(8, 12, 8, 6),
-                                child: Row(
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
                                   children: [
-                                    Expanded(
-                                      child: Text(
-                                        'A LITTLE FURTHER OUT',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          letterSpacing: 1.7,
-                                          color: _soft,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                    const Text(
+                                      'A LITTLE FURTHER OUT',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        letterSpacing: 1.7,
+                                        color: _soft,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     Text(
-                                      'HIGH / LOW',
-                                      style: TextStyle(
+                                      dailyRangeLabel(f),
+                                      style: const TextStyle(
                                         fontSize: 11,
                                         color: _soft,
                                       ),

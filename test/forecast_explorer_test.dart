@@ -103,9 +103,11 @@ void main() {
         isNot(currentSky),
       );
       final hero = find.byKey(const ValueKey('hero'));
+      // The selected forecast is also the low of the upcoming hours.
+      expect(tester.widget<WeatherChart>(find.byType(WeatherChart)).low, 6);
       expect(
         find.descendant(of: hero, matching: find.text('6°')),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       expect(
         find.descendant(of: hero, matching: find.text('Cloudy')),

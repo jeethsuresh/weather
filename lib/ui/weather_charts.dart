@@ -285,7 +285,17 @@ class _WeatherChartPainter extends CustomPainter {
     final nextDay =
         range != null &&
         endTime.difference(startTime) == const Duration(hours: 24);
-    text(nextDay ? 'Now' : time(startTime), Offset(plot.left, plot.bottom + 4));
+    final showFirstHour =
+        nextDay &&
+        hours.first.time.difference(startTime) <= const Duration(hours: 1);
+    text(
+      showFirstHour
+          ? time(hours.first.time)
+          : nextDay
+          ? 'Now'
+          : time(startTime),
+      Offset(plot.left, plot.bottom + 4),
+    );
     if (size.width > 220) {
       final middle = startTime.add(Duration(milliseconds: duration ~/ 2));
       text(
@@ -335,45 +345,47 @@ class TemperatureRangeChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = dark ? const Color(0xffe8f2fc) : ink;
-    final temperatures = hours
-        .map((hour) => hour.temperature)
-        .where((value) => value.isFinite);
-    final high = temperatures.fold<double?>(
-      null,
-      (highest, value) => highest == null ? value : math.max(highest, value),
+    HourForecast? high, low;
+    for (final hour in hours) {
+      if (!hour.temperature.isFinite) continue;
+      if (high == null || hour.temperature > high.temperature) high = hour;
+      if (low == null || hour.temperature < low.temperature) low = hour;
+    }
+    Widget caption(String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        style: TextStyle(
+          color: fg.withValues(alpha: .75),
+          fontSize: 9,
+          height: 1.1,
+        ),
+      ),
     );
-    final low = temperatures.fold<double?>(
-      null,
-      (lowest, value) => lowest == null ? value : math.min(lowest, value),
-    );
-    Widget reading(String label, double? value) => SizedBox(
+    Widget reading(String label, HourForecast? hour) => SizedBox(
       width: 49,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: fg.withValues(alpha: .65),
-                fontSize: 9,
-                height: 1.1,
+          caption(label),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                settings.temperature(hour?.temperature),
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 23,
+                  height: 1.1,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
             ),
           ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              settings.temperature(value),
-              style: TextStyle(
-                color: fg,
-                fontSize: 23,
-                height: 1.1,
-                fontWeight: FontWeight.w400,
-              ),
+          if (range != null && hour != null)
+            caption(
+              DateFormat('EEE ha').format(settings.place.local(hour.time)),
             ),
-          ),
         ],
       ),
     );
@@ -389,8 +401,8 @@ class TemperatureRangeChart extends StatelessWidget {
             settings: settings,
             kind: WeatherChartKind.temperature,
             dark: dark,
-            high: high,
-            low: low,
+            high: high?.temperature,
+            low: low?.temperature,
             range: range,
           ),
         ),
