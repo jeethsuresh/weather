@@ -23,22 +23,35 @@ class WeatherRepository {
 
   Future<void> saveSettings(Settings s) =>
       store.write('settings.v1', jsonEncode(s.toJson()));
-  Future<Forecast?> cached(Settings s) async {
+  Future<Forecast?> cached(Settings s, {bool forRefresh = false}) async {
     try {
       final data = await store.read(s.cacheKey);
-      return data == null ? null : Forecast.fromJson(jsonDecode(data));
+      if (data == null) return null;
+      final saved = jsonDecode(data) as Json;
+      // Show pre-upgrade data offline, but try the station model on first use.
+      if (forRefresh &&
+          saved['source'] == WeatherSource.canada.name &&
+          !saved.containsKey('temperatureModelRun')) {
+        return null;
+      }
+      return Forecast.fromJson(saved);
     } catch (_) {
       return null;
     }
   }
 
   Future<Forecast> refresh(Settings s, {bool force = false}) async {
-    final old = await cached(s);
-    if (!force &&
-        old != null &&
-        api.now().difference(old.fetchedAt) < const Duration(hours: 1) &&
-        !old.staleAt(api.now())) {
-      return old;
+    final old = force ? null : await cached(s, forRefresh: true);
+    if (old != null) {
+      final now = api.now();
+      // Recheck for new observations and model runs on foreground resume.
+      final lifetime =
+          old.source == WeatherSource.canada
+              ? const Duration(minutes: 15)
+              : const Duration(hours: 1);
+      if (now.difference(old.fetchedAt) < lifetime && !old.staleAt(now)) {
+        return old;
+      }
     }
     final fresh = await api.fetch(s);
     // A location/source-specific key prevents a background task from replacing a

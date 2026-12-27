@@ -50,7 +50,7 @@ void main() {
   });
 
   test(
-    'only recent readings anchor the graph and never enter the hour strip',
+    'the graph and strip exclude observations even when the city forecast jumps',
     () {
       for (final at in [
         now,
@@ -59,14 +59,11 @@ void main() {
       ]) {
         final range = upcomingChartRange(at);
         final hours = range.hoursFrom(forecast);
-        final points = range.temperaturePoints(forecast, hours);
-        if (at == now) {
-          expect(points.first.time, now);
-          expect(points.first.temperature, 1.7);
-          expect(points.skip(1), hours);
-        } else {
-          expect(points, hours);
-        }
+        expect(hours, forecast.upcoming(at));
+        expect(
+          hours.any((h) => h.temperature == forecast.temperature),
+          isFalse,
+        );
       }
       expect(forecast.hours.first.time, first);
     },
@@ -158,8 +155,14 @@ void main() {
       expect(find.text('ISSUED 3:30 PM'), findsOneWidget);
       expect(find.text('24h high'), findsOneWidget);
       expect(find.text('24h low'), findsOneWidget);
-      expect(chart().hours.first.temperature, 1.7);
-      expect(chart().hours[1].time, first);
+      expect(chart().hours.first.temperature, 5);
+      expect(chart().hours.first.time, first);
+      expect(
+        chart().hours,
+        tester
+            .widget<HourlyForecastStrip>(find.byType(HourlyForecastStrip))
+            .hours,
+      );
       expect(chart().high, 5);
       expect(chart().low, 0);
       expect(

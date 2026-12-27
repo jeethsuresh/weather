@@ -7,42 +7,25 @@ class ForecastChartRange {
 
   List<HourForecast> hoursFrom(Forecast forecast) =>
       forecast.upcoming(start, until: end);
-
-  // Only the temperature line starts at the current reading. It isn't a
-  // selectable forecast hour and doesn't supply a precipitation probability.
-  List<HourForecast> temperaturePoints(
-    Forecast forecast,
-    List<HourForecast> hours,
-  ) {
-    final age = start.difference(forecast.observedAt);
-    if (hours.isEmpty ||
-        age.isNegative ||
-        age > const Duration(hours: 1) ||
-        forecast.staleAt(start) ||
-        !forecast.temperature.isFinite) {
-      return hours;
-    }
-    return [
-      HourForecast(
-        time: start,
-        temperature: forecast.temperature,
-        summary: forecast.summary,
-      ),
-      ...hours,
-    ];
-  }
 }
 
 ForecastChartRange upcomingChartRange(DateTime now) =>
     ForecastChartRange(now, now.add(const Duration(hours: 24)));
 
+String dailyRangeLabel(Forecast forecast) =>
+    forecast.temperatureModelRun == null ? 'HIGH / LOW' : 'CITY HIGH / LOW';
+
 String? hourlyIssueLabel(Forecast forecast, Place place, DateTime now) {
-  final issued = forecast.hourlyIssuedAt;
+  final run = forecast.temperatureModelRun;
+  final issued = run ?? forecast.hourlyIssuedAt;
   if (issued == null || issued.isAfter(now)) return null;
   final local = place.local(issued);
-  final format =
-      sameCalendarDay(local, place.local(now)) ? 'h:mm a' : 'MMM d, h:mm a';
-  return 'ISSUED ${DateFormat(format).format(local)}';
+  final prefix = sameCalendarDay(local, place.local(now)) ? '' : 'MMM d, ';
+  if (run != null) {
+    final time = local.minute == 0 ? 'h a' : 'h:mm a';
+    return 'TEMP MODEL · ${DateFormat('$prefix$time').format(local)}';
+  }
+  return 'ISSUED ${DateFormat('${prefix}h:mm a').format(local)}';
 }
 
 DateTime? forecastDayDate(DayForecast day, Forecast forecast, Place place) {

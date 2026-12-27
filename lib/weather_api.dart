@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
+import 'canada_temperatures.dart';
 import 'models.dart';
 import 'storage.dart';
 
@@ -193,6 +194,7 @@ class WeatherApi {
     }
     final fetchedAt = now();
     final alerts = _canadaAlerts(feature!, fetchedAt);
+    final temperatures = _canadaTemperatures(feature, fetchedAt);
     final details =
         alerts.any((alert) => alert.needsText)
             ? await _canadaAlertDetails(feature)
@@ -201,10 +203,24 @@ class WeatherApi {
       feature,
       fetchedAt,
       place: p,
+      temperatureData: await temperatures,
       alerts: [
         for (final alert in alerts) _withAlertText(alert, details, fetchedAt),
       ],
     );
+  }
+
+  Future<Json?> _canadaTemperatures(Json feature, DateTime now) async {
+    final station = canadianStation(feature);
+    if (station == null) return null;
+    try {
+      return await http
+          .get(temperatureQuery(station, now))
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Citypage is still usable, including its observations and alerts.
+      return null;
+    }
   }
 
   // Query only the public forecast station, not the user's precise location.
@@ -422,6 +438,7 @@ Forecast parseCanada(
   Json feature,
   DateTime now, {
   Place place = Place.toronto,
+  Json? temperatureData,
   List<WeatherAlert>? alerts,
 }) {
   final p = feature['properties'] as Json;
@@ -442,6 +459,36 @@ Forecast parseCanada(
     );
   }
   hours.sort((a, b) => a.time.compareTo(b.time));
+  final issuedAt = _date(p['hourlyForecastGroup']?['timestamp']);
+  final hourlyIssuedAt =
+      issuedAt != null && !issuedAt.isAfter(now) ? issuedAt : null;
+  final station = canadianStation(feature);
+  final temperatures =
+      station == null || temperatureData == null
+          ? null
+          : StationTemperatures.newest(
+            data: temperatureData,
+            station: station,
+            now: now,
+            cityIssuedAt: hourlyIssuedAt,
+            hours: hours,
+          );
+  if (temperatures != null) {
+    for (var i = 0; i < hours.length; i++) {
+      final hour = hours[i];
+      final value = temperatures.celsius[hour.time.toUtc()];
+      if (value != null) {
+        hours[i] = HourForecast(
+          time: hour.time,
+          temperature: value,
+          summary: hour.summary,
+          rain: hour.rain,
+          wind: hour.wind,
+          humidity: hour.humidity,
+        );
+      }
+    }
+  }
   final nearHour =
       hours
           .where((h) => h.time.isAfter(now.subtract(const Duration(hours: 1))))
@@ -516,7 +563,8 @@ Forecast parseCanada(
     source: WeatherSource.canada,
     fetchedAt: now,
     observedAt: observedAt,
-    hourlyIssuedAt: _date(p['hourlyForecastGroup']?['timestamp']),
+    hourlyIssuedAt: hourlyIssuedAt,
+    temperatureModelRun: temperatures?.run,
     hourlyEstimate: observedTemperature == null,
     temperature: temperature,
     feelsLike: feelsLike,

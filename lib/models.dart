@@ -262,6 +262,7 @@ class Forecast {
     required this.hours,
     required this.days,
     this.hourlyIssuedAt,
+    this.temperatureModelRun,
     this.hourlyEstimate = false,
     this.feelsLike,
     this.humidity,
@@ -275,6 +276,7 @@ class Forecast {
   final WeatherSource source;
   final DateTime fetchedAt, observedAt;
   final DateTime? hourlyIssuedAt;
+  final DateTime? temperatureModelRun;
   final bool hourlyEstimate;
   bool get currentIsForecast => source == WeatherSource.nws || hourlyEstimate;
   final double temperature;
@@ -301,6 +303,7 @@ class Forecast {
     'fetchedAt': fetchedAt.toIso8601String(),
     'observedAt': observedAt.toIso8601String(),
     'hourlyIssuedAt': hourlyIssuedAt?.toIso8601String(),
+    'temperatureModelRun': temperatureModelRun?.toIso8601String(),
     'hourlyEstimate': hourlyEstimate,
     'temperature': temperature,
     'summary': summary,
@@ -320,6 +323,7 @@ class Forecast {
     fetchedAt: DateTime.parse(j['fetchedAt']),
     observedAt: DateTime.parse(j['observedAt']),
     hourlyIssuedAt: DateTime.tryParse(j['hourlyIssuedAt'] ?? ''),
+    temperatureModelRun: DateTime.tryParse(j['temperatureModelRun'] ?? ''),
     hourlyEstimate: j['hourlyEstimate'] ?? false,
     temperature: (j['temperature'] as num).toDouble(),
     summary: j['summary'],

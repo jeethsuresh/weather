@@ -72,8 +72,10 @@ void main() {
       const settings = Settings();
       final f = await repo.refresh(settings);
       expect(f.source, WeatherSource.canada);
-      expect(http.calls, hasLength(2));
-      final request = http.calls.last;
+      expect(http.calls, hasLength(3));
+      final request = http.calls.singleWhere(
+        (uri) => uri.path.contains('weather-alerts'),
+      );
       expect(request.origin, 'https://api.weather.gc.ca');
       expect(request.path, '/collections/weather-alerts/items');
       expect(
@@ -82,7 +84,7 @@ void main() {
       );
       expect(f.alerts.map((a) => a.detail), [statement, 'Another statement.']);
       final cached = (await repo.refresh(settings)).alerts.first;
-      expect(http.calls, hasLength(2));
+      expect(http.calls, hasLength(3));
       expect(cached.type, 'statement');
       expect(cached.sourceUrl.toString(), report);
       expect(cached.expires, DateTime.utc(2026, 10, 18, 22));
@@ -91,7 +93,7 @@ void main() {
   );
 
   test(
-    'inline, expired and untrusted alerts need no separate request',
+    'inline, expired and untrusted alerts need no alert detail request',
     () async {
       final http = StubTransport(
         (_) async => city([
@@ -106,7 +108,10 @@ void main() {
         MemoryStore(),
         clock: () => now,
       ).canada(Place.toronto);
-      expect(http.calls, hasLength(1));
+      expect(http.calls.map((uri) => uri.path), [
+        '/collections/citypageweather-realtime/items/on-143',
+        '/collections/prognos-hrdps-realtime/items',
+      ]);
       expect(result.alerts, hasLength(3));
       expect(result.alerts.first.detail, 'Already present.');
       expect(
