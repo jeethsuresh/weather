@@ -261,6 +261,8 @@ class Forecast {
     required this.summary,
     required this.hours,
     required this.days,
+    this.hourlyIssuedAt,
+    this.hourlyEstimate = false,
     this.feelsLike,
     this.humidity,
     this.wind,
@@ -272,6 +274,9 @@ class Forecast {
   });
   final WeatherSource source;
   final DateTime fetchedAt, observedAt;
+  final DateTime? hourlyIssuedAt;
+  final bool hourlyEstimate;
+  bool get currentIsForecast => source == WeatherSource.nws || hourlyEstimate;
   final double temperature;
   final double? feelsLike, humidity, wind;
   final String summary;
@@ -283,17 +288,20 @@ class Forecast {
   bool staleAt(DateTime now) =>
       now.difference(fetchedAt) > const Duration(hours: 2) ||
       now.difference(observedAt) > const Duration(hours: 3);
-  List<HourForecast> upcoming(DateTime now) =>
-      hours
-          .where(
-            (h) => h.time.isAfter(now.subtract(const Duration(minutes: 30))),
-          )
-          .take(24)
-          .toList();
+  List<HourForecast> upcoming(DateTime now, {DateTime? until}) {
+    final end = until ?? now.add(const Duration(hours: 24));
+    return hours
+        .where((h) => h.time.isAfter(now) && !h.time.isAfter(end))
+        .toList()
+      ..sort((a, b) => a.time.compareTo(b.time));
+  }
+
   Json toJson() => {
     'source': source.name,
     'fetchedAt': fetchedAt.toIso8601String(),
     'observedAt': observedAt.toIso8601String(),
+    'hourlyIssuedAt': hourlyIssuedAt?.toIso8601String(),
+    'hourlyEstimate': hourlyEstimate,
     'temperature': temperature,
     'summary': summary,
     'feelsLike': feelsLike,
@@ -311,6 +319,8 @@ class Forecast {
     source: WeatherSource.values.byName(j['source']),
     fetchedAt: DateTime.parse(j['fetchedAt']),
     observedAt: DateTime.parse(j['observedAt']),
+    hourlyIssuedAt: DateTime.tryParse(j['hourlyIssuedAt'] ?? ''),
+    hourlyEstimate: j['hourlyEstimate'] ?? false,
     temperature: (j['temperature'] as num).toDouble(),
     summary: j['summary'],
     feelsLike: number(j['feelsLike']),
@@ -367,9 +377,10 @@ String conditionKind(String summary) {
   if (s.contains('fog') || s.contains('mist') || s.contains('haze')) {
     return 'fog';
   }
-  if (s.contains('partly') || s.contains('mainly') || s.contains('mix of')) {
+  if (s.contains('partly') || s.contains('mix of')) {
     return 'partly';
   }
+  if (s == 'a few clouds' || s == 'few clouds') return 'sun';
   if (s.contains('cloud') || s.contains('overcast')) return 'cloud';
   if (s.contains('clear') || s.contains('sunny')) return 'sun';
   return 'unknown';

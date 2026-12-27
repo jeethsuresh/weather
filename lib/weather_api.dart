@@ -447,9 +447,10 @@ Forecast parseCanada(
           .where((h) => h.time.isAfter(now.subtract(const Duration(hours: 1))))
           .where((h) => h.time.isBefore(now.add(const Duration(hours: 2))))
           .firstOrNull;
-  final temperature = _value(current['temperature']) ?? nearHour?.temperature;
+  final observedTemperature = _value(current['temperature']);
+  final temperature = observedTemperature ?? nearHour?.temperature;
   final observedAt =
-      _value(current['temperature']) == null
+      observedTemperature == null
           ? nearHour?.time
           : _date(current['timestamp']);
   if (temperature == null || hours.isEmpty || observedAt == null) {
@@ -507,20 +508,33 @@ Forecast parseCanada(
   }
   double? feelsLike;
   // ECCC can carry a windChill field outside its valid temperature range.
-  if (temperature <= 10) feelsLike = _value(current['windChill']);
-  if (temperature >= 20) feelsLike = _value(current['humidex']);
+  if (observedTemperature != null) {
+    if (temperature <= 10) feelsLike = _value(current['windChill']);
+    if (temperature >= 20) feelsLike = _value(current['humidex']);
+  }
   return Forecast(
     source: WeatherSource.canada,
     fetchedAt: now,
     observedAt: observedAt,
+    hourlyIssuedAt: _date(p['hourlyForecastGroup']?['timestamp']),
+    hourlyEstimate: observedTemperature == null,
     temperature: temperature,
     feelsLike: feelsLike,
-    summary: _text(
-      current['condition'],
-      nearHour?.summary ?? 'Weather unavailable',
-    ),
-    humidity: _value(current['relativeHumidity']),
-    wind: _value(current['wind']?['speed']),
+    summary:
+        observedTemperature == null
+            ? nearHour!.summary
+            : _text(
+              current['condition'],
+              nearHour?.summary ?? 'Weather unavailable',
+            ),
+    humidity:
+        observedTemperature == null
+            ? nearHour?.humidity
+            : _value(current['relativeHumidity']),
+    wind:
+        observedTemperature == null
+            ? nearHour?.wind
+            : _value(current['wind']?['speed']),
     hours: hours,
     days: days.take(7).toList(),
     alerts: alerts ?? _canadaAlerts(feature, now),
@@ -528,7 +542,7 @@ Forecast parseCanada(
     sunset: _date(p['riseSet']?['sunset']),
     station: _text(p['name']),
     notice:
-        _value(current['temperature']) == null
+        observedTemperature == null
             ? 'Current conditions are an hourly forecast.'
             : null,
   );

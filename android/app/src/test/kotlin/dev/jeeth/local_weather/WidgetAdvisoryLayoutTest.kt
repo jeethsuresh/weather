@@ -134,8 +134,11 @@ class WidgetAdvisoryLayoutTest {
             .put("alerts", JSONArray().put(alert))
             .put("days", JSONArray().put(JSONObject().put("high", "40°").put("low", "-40°")))
             .put("hours", JSONArray().apply {
+                put(JSONObject().put("timestamp", now - 180000L).put("time", "past")
+                    .put("rain", "90%").put("temperature", 20).put("temperatureText", "20°"))
                 for ((offset, temperature) in listOf(1 to -5, 3 to -2, 13 to 40)) {
                     put(JSONObject().put("timestamp", now + offset * 3600000L)
+                        .put("rain", "10%")
                         .put("temperature", temperature).put("temperatureText", "$temperature°")
                         .put("time", "hour $offset"))
                 }
@@ -146,6 +149,8 @@ class WidgetAdvisoryLayoutTest {
         }
         update()
         val view = shadow.getViewFor(id)
+        assertEquals("Precip · hour 1", view.findViewById<TextView>(R.id.precipitation_label).text.toString())
+        assertEquals("10%", view.findViewById<TextView>(R.id.precipitation).text.toString())
         assertEquals("High -2°", view.findViewById<TextView>(R.id.daily_high).text.toString())
         assertEquals("Low -5°", view.findViewById<TextView>(R.id.daily_low).text.toString())
         assertEquals("Wind", view.findViewById<TextView>(R.id.advisory_pill).text.toString())

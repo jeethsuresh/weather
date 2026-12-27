@@ -26,7 +26,7 @@ private struct WeatherProvider: TimelineProvider {
         let horizon = now.addingTimeInterval(86_400)
         let dates = snapshot.hours.flatMap {
             [$0.date.addingTimeInterval(-43_200), $0.date.addingTimeInterval(-5_400),
-             $0.date.addingTimeInterval(1_800)]
+             $0.date]
         } + snapshot.staleDates + snapshot.sunTimes + snapshot.alerts.compactMap(\.expiry)
         let boundaries = Set(dates.filter { $0 > now && $0 < horizon }).sorted()
         completion(Timeline(entries: ([now] + boundaries).map {

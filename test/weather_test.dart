@@ -115,6 +115,11 @@ void main() {
       final f = parseCanada(j, now);
       expect(f.temperature, f.hours.first.temperature);
       expect(f.observedAt, f.hours.first.time);
+      expect(f.summary, f.hours.first.summary);
+      expect(f.wind, f.hours.first.wind);
+      expect(f.humidity, isNull);
+      expect(f.feelsLike, isNull);
+      expect(Forecast.fromJson(f.toJson()).currentIsForecast, isTrue);
       expect(f.notice, contains('hourly forecast'));
     },
   );

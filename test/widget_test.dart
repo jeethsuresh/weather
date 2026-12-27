@@ -181,7 +181,7 @@ void main() {
         13,
         (index) =>
             HourForecast(
-              time: now.add(Duration(hours: index)),
+              time: now.add(Duration(hours: index + 1)),
               temperature: index < 4 ? -2 : 0,
               summary: 'Cloudy',
             ).toJson(),
@@ -197,7 +197,7 @@ void main() {
         orderedEquals(
           List.generate(
             13,
-            (i) => now.add(Duration(hours: i)).millisecondsSinceEpoch,
+            (i) => now.add(Duration(hours: i + 1)).millisecondsSinceEpoch,
           ),
         ),
       );

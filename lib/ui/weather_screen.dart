@@ -16,6 +16,7 @@ import '../sky.dart';
 import 'sky_weather.dart';
 import 'alert_details.dart';
 import 'compact_weather.dart';
+import 'forecast_chart_data.dart';
 import 'open_link.dart';
 import 'weather_style.dart';
 import 'forecast_cards.dart';
@@ -87,7 +88,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
             builder: (context) {
               final s = controller.settings;
               final f = controller.forecast;
-              final now = DateTime.now();
+              final now = controller.repository.api.now();
               final hours = f?.upcoming(now) ?? [];
               final scale =
                   MediaQuery.textScalerOf(
@@ -97,6 +98,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 return WarningEdges(
                   hazards: warningEdges(f?.alerts ?? [], now),
                   child: CompactWeatherView(
+                    now: now,
                     selection: hourSelection,
                     controller: controller,
                     onPlaces: () => _places(context),
@@ -274,7 +276,15 @@ class _WeatherScreenState extends State<WeatherScreen> {
                                     const SizedBox(height: 6),
                                     _SectionTitle(
                                       'The hours ahead',
-                                      trailing: '${hours.length} HOURS',
+                                      trailing:
+                                          hours.isEmpty
+                                              ? null
+                                              : hourlyIssueLabel(
+                                                    f,
+                                                    s.place,
+                                                    now,
+                                                  ) ??
+                                                  '${hours.length} HOURS',
                                     ),
                                     const SizedBox(height: 8),
                                     if (hours.isEmpty)
@@ -304,6 +314,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                                     const SizedBox(height: 8),
                                     if (f.days.isNotEmpty)
                                       DailyForecastList(
+                                        now: now,
                                         key: ValueKey(
                                           'forecast-days-${s.place.id}',
                                         ),
@@ -347,7 +358,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
                                                 hours.firstOrNull?.rain == null
                                                     ? '—'
                                                     : '${hours.first.rain!.round()}%',
-                                            detail: 'Chance in the next hour',
+                                            detail:
+                                                hours.isEmpty
+                                                    ? 'Hourly chance'
+                                                    : 'Chance at ${DateFormat('h:mm a').format(s.place.local(hours.first.time))}',
                                           ),
                                         ];
                                         return Wrap(
@@ -371,6 +385,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                                     ),
                                     const SizedBox(height: 24),
                                     _SourceCard(
+                                      now: now,
                                       forecast: f,
                                       settings: s,
                                       onTap: () => _settings(context),
@@ -472,7 +487,9 @@ class _SourceCard extends StatelessWidget {
     required this.forecast,
     required this.settings,
     required this.onTap,
+    required this.now,
   });
+  final DateTime now;
   final Forecast forecast;
   final Settings settings;
   final VoidCallback onTap;
@@ -504,7 +521,7 @@ class _SourceCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Updated ${age(forecast.fetchedAt, DateTime.now())}'
+                  'Updated ${age(forecast.fetchedAt, now)}'
                   '${forecast.station == null ? '' : ' · ${forecast.station}'}',
                   style: const TextStyle(fontSize: 11, color: muted),
                 ),
@@ -532,10 +549,14 @@ class _SectionTitle extends StatelessWidget {
   final String title;
   final String? trailing;
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text(
           title,
           style: const TextStyle(
             fontSize: 17,
@@ -543,13 +564,17 @@ class _SectionTitle extends StatelessWidget {
             letterSpacing: -.3,
           ),
         ),
-      ),
-      if (trailing != null)
-        Text(
-          trailing!,
-          style: const TextStyle(fontSize: 9, color: muted, letterSpacing: .6),
-        ),
-    ],
+        if (trailing != null)
+          Text(
+            trailing!,
+            style: const TextStyle(
+              fontSize: 9,
+              color: muted,
+              letterSpacing: .6,
+            ),
+          ),
+      ],
+    ),
   );
 }
 

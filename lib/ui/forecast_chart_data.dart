@@ -6,16 +6,44 @@ class ForecastChartRange {
   final DateTime start, end;
 
   List<HourForecast> hoursFrom(Forecast forecast) =>
-      forecast.hours
-          .where(
-            (hour) => !hour.time.isBefore(start) && !hour.time.isAfter(end),
-          )
-          .toList()
-        ..sort((a, b) => a.time.compareTo(b.time));
+      forecast.upcoming(start, until: end);
+
+  // Only the temperature line starts at the current reading. It isn't a
+  // selectable forecast hour and doesn't supply a precipitation probability.
+  List<HourForecast> temperaturePoints(
+    Forecast forecast,
+    List<HourForecast> hours,
+  ) {
+    final age = start.difference(forecast.observedAt);
+    if (hours.isEmpty ||
+        age.isNegative ||
+        age > const Duration(hours: 1) ||
+        forecast.staleAt(start) ||
+        !forecast.temperature.isFinite) {
+      return hours;
+    }
+    return [
+      HourForecast(
+        time: start,
+        temperature: forecast.temperature,
+        summary: forecast.summary,
+      ),
+      ...hours,
+    ];
+  }
 }
 
 ForecastChartRange upcomingChartRange(DateTime now) =>
     ForecastChartRange(now, now.add(const Duration(hours: 24)));
+
+String? hourlyIssueLabel(Forecast forecast, Place place, DateTime now) {
+  final issued = forecast.hourlyIssuedAt;
+  if (issued == null || issued.isAfter(now)) return null;
+  final local = place.local(issued);
+  final format =
+      sameCalendarDay(local, place.local(now)) ? 'h:mm a' : 'MMM d, h:mm a';
+  return 'ISSUED ${DateFormat(format).format(local)}';
+}
 
 DateTime? forecastDayDate(DayForecast day, Forecast forecast, Place place) {
   final explicit = DateTime.tryParse(day.date ?? '');

@@ -88,7 +88,7 @@ class _CurrentWeatherCardState extends State<CurrentWeatherCard> {
             storageId: '${settings.place.id}-${forecast.source.name}-current',
             title:
                 selected == null
-                    ? '${forecast.source == WeatherSource.nws ? 'CURRENT FORECAST' : 'RIGHT NOW'} · °${settings.fahrenheit ? 'F' : 'C'}'
+                    ? '${forecast.currentIsForecast ? 'CURRENT FORECAST' : 'RIGHT NOW'} · °${settings.fahrenheit ? 'F' : 'C'}'
                     : 'FORECAST · ${DateFormat('EEE h:mm a').format(settings.place.local(time))} ${settings.place.local(time).timeZoneName}',
             headerAction:
                 selected == null
@@ -212,10 +212,7 @@ class HourlyForecastStrip extends StatelessWidget {
                         ),
                         hour: hours[i],
                         settings: settings,
-                        first:
-                            selectedTime == null
-                                ? i == 0
-                                : selectedTime == hours[i].time,
+                        selected: selectedTime == hours[i].time,
                         dark: compact,
                         width: 60 * scale.clamp(1, 1.8),
                       ),
@@ -232,15 +229,18 @@ class DailyForecastList extends StatelessWidget {
     super.key,
     required this.forecast,
     required this.settings,
+    this.now,
     this.compact = false,
   });
   final Forecast forecast;
   final Settings settings;
+  final DateTime? now;
   final bool compact;
   @override
   Widget build(BuildContext context) {
     final fg = compact ? _paper : ink;
     final secondary = compact ? _paper.withValues(alpha: .65) : muted;
+    final today = settings.place.local(now ?? forecast.fetchedAt);
     final divider = compact ? const Color(0xff3d5972) : const Color(0xffd5e3ee);
     final scale =
         MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.5).toDouble();
@@ -282,10 +282,27 @@ class DailyForecastList extends StatelessWidget {
               builder: (context) {
                 final day = forecast.days[i];
                 final date = forecastDayDate(day, forecast, settings.place);
+                final overnight =
+                    day.high == null &&
+                    day.low != null &&
+                    day.label.toLowerCase().endsWith('night');
+                final isToday = date != null && sameCalendarDay(date, today);
+                final period =
+                    overnight ? (isToday ? 'Tonight' : 'Overnight') : null;
+                final heading = forecastDayHeading(
+                  day,
+                  forecast,
+                  settings.place,
+                );
                 return Semantics(
                   key: ValueKey('forecast-day-$i'),
-                  label:
-                      '${forecastDayHeading(day, forecast, settings.place)}, ${day.summary}, high ${settings.temperature(day.high)}, low ${settings.temperature(day.low)}',
+                  label: [
+                    if (period != null) period,
+                    heading,
+                    day.summary,
+                    if (!overnight) 'high ${settings.temperature(day.high)}',
+                    'low ${settings.temperature(day.low)}',
+                  ].join(', '),
                   excludeSemantics: true,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -300,17 +317,21 @@ class DailyForecastList extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                date == null
-                                    ? day.label
-                                    : DateFormat('EEE').format(date),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: fg,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.1,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  period ??
+                                      (date == null
+                                          ? day.label
+                                          : DateFormat('EEE').format(date)),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: fg,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.1,
+                                  ),
                                 ),
                               ),
                               if (date != null)
@@ -346,7 +367,23 @@ class DailyForecastList extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        reading(day.high),
+                        if (overnight)
+                          SizedBox(
+                            width: 36 * scale,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                'Low',
+                                style: TextStyle(
+                                  color: secondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          reading(day.high),
                         const SizedBox(width: 6),
                         reading(day.low, low: true),
                       ],
@@ -459,19 +496,18 @@ class _CurrentFront extends StatelessWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-        if (!compact || selected != null)
-          Text(
-            selected != null
-                ? '${probability(selected!.rain)} rain chance'
-                : '${forecast.source == WeatherSource.nws ? 'Forecast for' : 'Observed at'} ${DateFormat('h:mm a').format(settings.place.local(forecast.observedAt))}',
-            style: const TextStyle(color: muted, fontSize: 11),
-          ),
+        Text(
+          selected != null
+              ? '${probability(selected!.rain)} rain chance'
+              : '${forecast.currentIsForecast ? 'Forecast for' : 'Observed at'} ${DateFormat('h:mm a').format(settings.place.local(forecast.observedAt))}',
+          style: const TextStyle(color: muted, fontSize: 11),
+        ),
         const SizedBox(height: 3),
         SizedBox(
           height: (compact ? 44 : 76) * scale,
           child: TemperatureRangeChart(
             selectedTime: selected?.time,
-            hours: hours,
+            hours: range.temperaturePoints(forecast, hours),
             range: range,
             settings: settings,
           ),
@@ -517,7 +553,9 @@ class _PrecipitationBack extends StatelessWidget {
             const SizedBox(width: 5),
             Expanded(
               child: Text(
-                'Precipitation chance',
+                selectedTime == null && hours.isNotEmpty
+                    ? 'Precipitation · ${DateFormat('h:mm a').format(settings.place.local(hours.first.time))}'
+                    : 'Precipitation chance',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -604,17 +642,17 @@ class _HourPip extends StatelessWidget {
     super.key,
     required this.hour,
     required this.settings,
-    required this.first,
+    required this.selected,
     required this.dark,
     required this.width,
   });
   final HourForecast hour;
   final Settings settings;
-  final bool first, dark;
+  final bool selected, dark;
   final double width;
   @override
   Widget build(BuildContext context) {
-    final lightText = first || dark;
+    final lightText = selected || dark;
     final fg = lightText ? _paper : ink;
     final secondary = lightText ? _paper.withValues(alpha: .7) : muted;
     return Semantics(
@@ -622,7 +660,10 @@ class _HourPip extends StatelessWidget {
       child: Container(
         width: width,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        color: first ? ink : Colors.transparent,
+        color:
+            selected
+                ? (dark ? const Color(0xff376286) : ink)
+                : Colors.transparent,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
