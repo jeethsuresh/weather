@@ -1,0 +1,185 @@
+{
+  "properties": {
+    "currentConditions": {
+      "timestamp": {
+        "en": "2026-12-27T02:00:00Z"
+      },
+      "temperature": {
+        "value": {
+          "en": 1.7
+        }
+      },
+      "condition": {
+        "en": "Mainly Clear"
+      }
+    },
+    "hourlyForecastGroup": {
+      "timestamp": {
+        "en": "2026-12-26T20:30:00Z"
+      },
+      "hourlyForecasts": [
+        {
+          "condition": {
+            "en": "A few clouds"
+          },
+          "timestamp": "2026-12-27T03:00:00Z",
+          "lop": {
+            "value": {
+              "en": 10
+            }
+          },
+          "temperature": {
+            "value": {
+              "en": 5
+            }
+          }
+        },
+        {
+          "condition": {
+            "en": "A few clouds"
+          },
+          "timestamp": "2026-12-27T04:00:00Z",
+          "lop": {
+            "value": {
+              "en": 10
+            }
+          },
+          "temperature": {
+            "value": {
+              "en": 4
+            }
+          }
+        },
+        {
+          "condition": {
+            "en": "Partly cloudy"
+          },
+          "timestamp": "2026-12-27T11:00:00Z",
+          "lop": {
+            "value": {
+              "en": 20
+            }
+          },
+          "temperature": {
+            "value": {
+              "en": 0
+            }
+          }
+        },
+        {
+          "condition": {
+            "en": "Chance of rain showers or flurries"
+          },
+          "timestamp": "2026-12-28T02:00:00Z",
+          "lop": {
+            "value": {
+              "en": 30
+            }
+          },
+          "temperature": {
+            "value": {
+              "en": 4
+            }
+          }
+        }
+      ]
+    },
+    "forecastGroup": {
+      "timestamp": {
+        "en": "2026-12-26T20:30:00Z"
+      },
+      "forecasts": [
+        {
+          "period": {
+            "textForecastName": {
+              "en": "Tonight"
+            },
+            "value": {
+              "en": "Saturday night"
+            }
+          },
+          "abbreviatedForecast": {
+            "textSummary": {
+              "en": "Partly cloudy"
+            }
+          },
+          "temperatures": {
+            "textSummary": {
+              "en": "Low zero."
+            },
+            "temperature": [
+              {
+                "class": {
+                  "en": "low"
+                },
+                "value": {
+                  "en": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "period": {
+            "textForecastName": {
+              "en": "Sunday"
+            },
+            "value": {
+              "en": "Sunday"
+            }
+          },
+          "abbreviatedForecast": {
+            "textSummary": {
+              "en": "Chance of showers or drizzle"
+            }
+          },
+          "temperatures": {
+            "textSummary": {
+              "en": "High plus 4."
+            },
+            "temperature": [
+              {
+                "class": {
+                  "en": "high"
+                },
+                "value": {
+                  "en": 4
+                }
+              }
+            ]
+          }
+        },
+        {
+          "period": {
+            "textForecastName": {
+              "en": "Sunday night"
+            },
+            "value": {
+              "en": "Sunday night"
+            }
+          },
+          "abbreviatedForecast": {
+            "textSummary": {
+              "en": "Chance of rain showers or flurries"
+            }
+          },
+          "temperatures": {
+            "textSummary": {
+              "en": "Low plus 2."
+            },
+            "temperature": [
+              {
+                "class": {
+                  "en": "low"
+                },
+                "value": {
+                  "en": 2
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

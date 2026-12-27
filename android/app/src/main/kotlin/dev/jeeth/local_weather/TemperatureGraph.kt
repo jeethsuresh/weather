@@ -24,7 +24,7 @@ internal object TemperatureGraph {
             val hour = hours?.optJSONObject(index) ?: return@mapNotNull null
             val value = hour.optDouble("temperature", Double.NaN)
             val time = hour.optLong("timestamp")
-            if (!value.isFinite() || time <= now - 1800000 || time > now + 43200000) null
+            if (!value.isFinite() || time <= now || time > now + 43200000) null
             else TemperaturePoint(time, value, hour.optString("time"), hour.optString("temperatureText"))
         }.sortedBy { it.time }.distinctBy { it.time }.take(13)
 

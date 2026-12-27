@@ -282,18 +282,21 @@ class _WeatherChartPainter extends CustomPainter {
       ).format(local).toLowerCase();
     }
 
-    text(time(startTime), Offset(plot.left, plot.bottom + 4));
+    final nextDay =
+        range != null &&
+        endTime.difference(startTime) == const Duration(hours: 24);
+    text(nextDay ? 'Now' : time(startTime), Offset(plot.left, plot.bottom + 4));
     if (size.width > 220) {
       final middle = startTime.add(Duration(milliseconds: duration ~/ 2));
       text(
-        time(middle),
+        nextDay ? '+12h' : time(middle),
         Offset(timeX(middle), plot.bottom + 4),
         align: TextAlign.center,
       );
     }
     if (endTime.isAfter(startTime)) {
       text(
-        time(endTime),
+        nextDay ? '+24h' : time(endTime),
         Offset(plot.right, plot.bottom + 4),
         align: TextAlign.right,
       );
@@ -348,12 +351,15 @@ class TemperatureRangeChart extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: fg.withValues(alpha: .65),
-              fontSize: 9,
-              height: 1.1,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: fg.withValues(alpha: .65),
+                fontSize: 9,
+                height: 1.1,
+              ),
             ),
           ),
           FittedBox(
@@ -373,7 +379,7 @@ class TemperatureRangeChart extends StatelessWidget {
     );
     return Row(
       children: [
-        reading('High', high),
+        reading(range == null ? 'High' : '24h high', high),
         const SizedBox(width: 5),
         Expanded(
           child: WeatherChart(
@@ -389,7 +395,7 @@ class TemperatureRangeChart extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 5),
-        reading('Low', low),
+        reading(range == null ? 'Low' : '24h low', low),
       ],
     );
   }

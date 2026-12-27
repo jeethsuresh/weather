@@ -16,7 +16,7 @@ Short app windows (600 logical pixels tall or less) automatically use a compact,
 
 Tap the current weather card, including either graph, to flip between temperature and rain. The back shows wind, humidity and the feels-like temperature. Tap an hour in the strip to see its forecast. Flipping the card keeps that hour selected. Tap **Now** to return to current conditions.
 
-Both graphs span the next 24 hours, including across midnight and daylight-saving changes. Missing hours leave gaps and the high and low come from the available hourly readings. The hourly strip scrolls horizontally. The daily list shows the weekday, date, weather icon, summary, high and low. The card keeps its face when scrolling and folding. Reduced motion disables its flip animation.
+Both graphs span the next 24 hours across midnight and daylight-saving changes. The temperature line starts at the current reading when it is at most an hour old. The 24-hour high and low come from the plotted temperatures. Missing hours leave gaps. The hourly strip shows future hours and highlights only a selected forecast. When Environment Canada provides an issue time, it appears above the strip in the location’s time zone. An overnight forecast with only a low is labeled separately in the daily list. The card keeps its face when scrolling and folding. Reduced motion disables its flip animation.
 
 Tests cover short and square windows, simulated camera insets, larger text and opening or closing the phone. Motorola's exact camera cutouts and external-panel behavior still need a check on the physical Razr.
 

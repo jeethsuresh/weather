@@ -18,6 +18,8 @@ class TemperatureGraphTest {
         val hours = JSONArray()
             .put(hour(13 * 3600000L, 40.0, "40°"))
             .put(hour(-1800000L, -40.0, "-40°"))
+            .put(hour(-180000L, -30.0, "-30°"))
+            .put(hour(0L, 15.0, "15°"))
             .put(hour(12 * 3600000L, 0.0, "0°"))
             .put(hour(3600000L, -5.0, "-5°"))
             .put(hour(3 * 3600000L, -2.0, "-2°"))

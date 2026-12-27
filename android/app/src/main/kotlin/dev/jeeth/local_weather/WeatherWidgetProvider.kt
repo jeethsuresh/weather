@@ -45,7 +45,7 @@ abstract class CachedWeatherWidget(
         // Never substitute a distant hour or a missing probability with zero.
         val nextHour = (0 until (hours?.length() ?: 0))
             .mapNotNull { hours?.optJSONObject(it) }
-            .filter { it.optLong("timestamp") > now - 1800000 &&
+            .filter { it.optLong("timestamp") > now &&
                 it.optLong("timestamp") <= now + 5400000 }
             .minByOrNull { it.optLong("timestamp") }
         val rain = if (nextHour == null || nextHour.isNull("rain")) "—"

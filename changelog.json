@@ -1,8 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "1.9.3",
-  "versionCode": 22,
+  "version": "1.9.4",
+  "versionCode": 23,
   "changes": [
-    "Expand special weather statements to read Environment Canada’s full text in Daybreak. If the text doesn’t load, you can still open the official report."
+    "The temperature graph starts with the recent reading and labels the next 24 hours. An hour is highlighted only when you select it.",
+    "Canadian hourly forecasts show when they were issued. Overnight forecasts show just the low when no high was issued.",
+    "Mainly clear skies now show the sun or moon. The app and widget use the same upcoming hours."
   ]
 }

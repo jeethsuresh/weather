@@ -111,14 +111,14 @@ struct WeatherSnapshot: Decodable {
     func trend(at date: Date) -> [Hour] {
         var seen = Set<Double>()
         return Array(hours.sorted { $0.timestamp < $1.timestamp }.filter {
-            $0.date > date.addingTimeInterval(-1_800) &&
+            $0.date > date &&
             $0.date <= date.addingTimeInterval(43_200) &&
             seen.insert($0.timestamp).inserted
         }.prefix(13))
     }
 
     func precipitation(at date: Date) -> Hour? {
-        hours.filter { $0.date > date.addingTimeInterval(-1_800) && $0.date <= date.addingTimeInterval(5_400) }
+        hours.filter { $0.date > date && $0.date <= date.addingTimeInterval(5_400) }
             .min { $0.timestamp < $1.timestamp }
     }
 

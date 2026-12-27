@@ -9,6 +9,7 @@ import '../models.dart';
 import 'weather_style.dart';
 import 'sky_weather.dart';
 import 'forecast_cards.dart';
+import 'forecast_chart_data.dart';
 import 'forecast_explorer.dart';
 import 'forecast_feedback.dart';
 export 'flip_weather_card.dart';
@@ -23,12 +24,14 @@ const _soft = Color(0xffbbd4e9);
 class CompactWeatherView extends StatelessWidget {
   const CompactWeatherView({
     super.key,
+    required this.now,
     required this.controller,
     required this.onPlaces,
     required this.onSettings,
     required this.selection,
   });
   final ForecastSelectionController selection;
+  final DateTime now;
   final WeatherController controller;
   final VoidCallback onPlaces, onSettings;
 
@@ -36,7 +39,6 @@ class CompactWeatherView extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = controller.settings;
     final f = controller.forecast;
-    final now = DateTime.now();
     final hours = f?.upcoming(now) ?? <HourForecast>[];
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -188,16 +190,32 @@ class CompactWeatherView extends StatelessWidget {
                               dark: true,
                             ),
                             if (hours.isNotEmpty) ...[
-                              const Padding(
-                                padding: EdgeInsets.fromLTRB(8, 12, 8, 6),
-                                child: Text(
-                                  'THE HOURS AHEAD',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    letterSpacing: 1.7,
-                                    color: _soft,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  children: [
+                                    const Text(
+                                      'THE HOURS AHEAD',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        letterSpacing: 1.7,
+                                        color: _soft,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    if (hourlyIssueLabel(f, s.place, now)
+                                        case final label?)
+                                      Text(
+                                        label,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: _soft,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                               ForecastExplorer(
@@ -238,6 +256,7 @@ class CompactWeatherView extends StatelessWidget {
                             if (f.days.isNotEmpty)
                               DailyForecastList(
                                 key: ValueKey('forecast-days-${s.place.id}'),
+                                now: now,
                                 forecast: f,
                                 settings: s,
                                 compact: true,
